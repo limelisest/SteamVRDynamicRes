@@ -1,0 +1,11 @@
+bin/
+obj/
+.vs/
+runtime/
+runtime-test/
+dist/
+*.user
+crash.log
+config.json
+steamvr-restore-backup.json
+steamvrdynamicres.vrmanifest

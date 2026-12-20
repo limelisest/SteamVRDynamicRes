@@ -1,0 +1,271 @@
+using System.Text;
+using System.Text.Json;
+using Valve.VR;
+
+namespace SteamVRDynamicRes.Core.OpenVr;
+
+/// <summary>
+/// Manages SteamVR auto-launch manifest registration using the official OpenVR Applications API.
+/// Mirrors VRDesktopHUB's movable-path strategy: discovers stale manifests from openvrpaths.vrpath/appconfig.json,
+/// removes outdated moved paths, rewrites the manifest next to the current executable, and preserves or updates auto-launch.
+/// </summary>
+public static class SteamVrAutoLaunchManager
+{
+    public const string ApplicationKey = "limelisest.steamvrdynamicres";
+    public const string ManifestFileName = "steamvrdynamicres.vrmanifest";
+
+    public static string GetCurrentExecutablePath()
+    {
+        var procPath = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(procPath) &&
+            string.Equals(Path.GetFileName(procPath), "SteamVRDynamicRes.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            return Path.GetFullPath(procPath);
+        }
+
+        return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "SteamVRDynamicRes.exe"));
+    }
+
+    public static string GetCurrentManifestPath() =>
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ManifestFileName));
+
+    public static string BuildManifestJson(string executablePath, bool startMinimized)
+    {
+        var payload = new
+        {
+            source = "builtin",
+            applications = new[]
+            {
+                new
+                {
+                    app_key = ApplicationKey,
+                    launch_type = "binary",
+                    binary_path_windows = executablePath,
+                    arguments = startMinimized ? "--minimized" : string.Empty,
+                    is_dashboard_overlay = false,
+                    strings = new
+                    {
+                        en_us = new
+                        {
+                            name = "SteamVR DynamicRes",
+                            description = "Dynamic SteamVR render resolution controller driven by GPU occupancy"
+                        },
+                        zh_cn = new
+                        {
+                            name = "SteamVR 动态分辨率",
+                            description = "根据显卡 3D 占用率自动调整 SteamVR 渲染分辨率"
+                        }
+                    }
+                }
+            }
+        };
+
+        return JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    public static void WriteManifestFile(string manifestPath, string executablePath, bool startMinimized)
+    {
+        var content = BuildManifestJson(executablePath, startMinimized);
+        if (!File.Exists(manifestPath) || File.ReadAllText(manifestPath) != content)
+        {
+            var dir = Path.GetDirectoryName(manifestPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllText(manifestPath, content, new UTF8Encoding(false));
+        }
+    }
+
+    /// <summary>
+    /// Reads whether SteamVR currently has auto-launch enabled for this app.
+    /// Requires an active OpenVR connection.
+    /// </summary>
+    public static bool TryGetAutoLaunchEnabled(out bool enabled)
+    {
+        enabled = false;
+        var apps = OpenVR.Applications;
+        if (apps == null) return false;
+        if (!apps.IsApplicationInstalled(ApplicationKey)) return true;
+        enabled = apps.GetApplicationAutoLaunch(ApplicationKey);
+        return true;
+    }
+
+    /// <summary>
+    /// Synchronizes the manifest path (repairing stale paths if the folder was moved)
+    /// and optionally updates the auto-launch flag.
+    /// Must be called when OpenVR is initialized.
+    /// </summary>
+    public static bool SyncRegistration(bool? desiredAutoLaunch, bool startMinimized, out bool resultingAutoLaunch, out string status)
+    {
+        resultingAutoLaunch = desiredAutoLaunch ?? false;
+        var exePath = GetCurrentExecutablePath();
+        var manifestPath = GetCurrentManifestPath();
+
+        // Always keep local manifest up-to-date even before calling OpenVR.
+        WriteManifestFile(manifestPath, exePath, startMinimized);
+
+        var apps = OpenVR.Applications;
+        if (apps == null)
+        {
+            status = "SteamVR 未连接，清单已更新，连接后自动同步";
+            return false;
+        }
+
+        var oldAuto = apps.IsApplicationInstalled(ApplicationKey) && apps.GetApplicationAutoLaunch(ApplicationKey);
+        var targetAuto = desiredAutoLaunch ?? oldAuto;
+        var previousExe = ReadRegisteredExecutable(apps);
+        var staleManifests = FindStaleRegisteredManifests(manifestPath, previousExe);
+
+        var needsReRegister =
+            staleManifests.Count > 0 ||
+            !apps.IsApplicationInstalled(ApplicationKey) ||
+            !string.Equals(previousExe, exePath, StringComparison.OrdinalIgnoreCase);
+
+        try
+        {
+            foreach (var stale in staleManifests)
+            {
+                apps.RemoveApplicationManifest(stale);
+            }
+
+            if (needsReRegister)
+            {
+                if (apps.IsApplicationInstalled(ApplicationKey))
+                {
+                    apps.RemoveApplicationManifest(manifestPath);
+                }
+
+                WriteManifestFile(manifestPath, exePath, startMinimized);
+                var addErr = apps.AddApplicationManifest(manifestPath, false);
+                if (addErr != EVRApplicationError.None)
+                {
+                    status = $"注册 SteamVR 清单失败: {addErr}";
+                    return false;
+                }
+            }
+
+            var setErr = apps.SetApplicationAutoLaunch(ApplicationKey, targetAuto);
+            if (setErr != EVRApplicationError.None)
+            {
+                status = $"设置跟随启动失败: {setErr}";
+                return false;
+            }
+
+            resultingAutoLaunch = apps.GetApplicationAutoLaunch(ApplicationKey);
+            status = staleManifests.Count > 0
+                ? $"已修复移动后的启动路径 ({(resultingAutoLaunch ? "已开启自启" : "未开启自启")})"
+                : (resultingAutoLaunch ? "已开启跟随 SteamVR 启动" : "已关闭跟随 SteamVR 启动");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            status = $"SteamVR 自启动同步异常: {ex.Message}";
+            return false;
+        }
+    }
+
+    private static string ReadRegisteredExecutable(CVRApplications apps)
+    {
+        var err = EVRApplicationError.None;
+        var sb = new StringBuilder(4096);
+        apps.GetApplicationPropertyString(ApplicationKey, EVRApplicationProperty.BinaryPath_String, sb, (uint)sb.Capacity, ref err);
+        return err == EVRApplicationError.None ? sb.ToString() : string.Empty;
+    }
+
+    /// <summary>
+    /// Scans OpenVR's openvrpaths.vrpath -> appconfig.json to locate any old manifest paths left behind
+    /// when the user moved this tool to a different directory.
+    /// </summary>
+    internal static List<string> FindStaleRegisteredManifests(string currentManifestFullPath, string previousRegisteredExe)
+    {
+        var stale = new List<string>();
+        try
+        {
+            var registryPath = Environment.GetEnvironmentVariable("VR_PATHREG_OVERRIDE");
+            if (string.IsNullOrWhiteSpace(registryPath))
+            {
+                registryPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "openvr",
+                    "openvrpaths.vrpath");
+            }
+
+            if (!File.Exists(registryPath)) return stale;
+
+            using var pathsDoc = JsonDocument.Parse(File.ReadAllText(registryPath));
+            if (!pathsDoc.RootElement.TryGetProperty("config", out var configArr)) return stale;
+
+            foreach (var cfgItem in configArr.EnumerateArray())
+            {
+                var cfgDir = cfgItem.GetString();
+                if (string.IsNullOrWhiteSpace(cfgDir)) continue;
+
+                var appConfigPath = Path.Combine(cfgDir, "appconfig.json");
+                if (!File.Exists(appConfigPath)) continue;
+
+                using var appDoc = JsonDocument.Parse(File.ReadAllText(appConfigPath));
+                if (!appDoc.RootElement.TryGetProperty("manifest_paths", out var manifests)) continue;
+
+                foreach (var entry in manifests.EnumerateArray())
+                {
+                    var candidate = entry.GetString();
+                    if (string.IsNullOrWhiteSpace(candidate)) continue;
+
+                    string normalizedCandidate;
+                    try
+                    {
+                        normalizedCandidate = Path.GetFullPath(candidate);
+                    }
+                    catch
+                    {
+                        continue;
+                    }
+
+                    if (string.Equals(normalizedCandidate, currentManifestFullPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (!string.Equals(Path.GetFileName(normalizedCandidate), ManifestFileName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    var isOwn = IsOwnManifestFile(normalizedCandidate) ||
+                                (!File.Exists(normalizedCandidate) &&
+                                 !string.IsNullOrWhiteSpace(previousRegisteredExe) &&
+                                 string.Equals(
+                                     Path.GetDirectoryName(normalizedCandidate),
+                                     Path.GetDirectoryName(Path.GetFullPath(previousRegisteredExe)),
+                                     StringComparison.OrdinalIgnoreCase));
+
+                    if (isOwn && !stale.Contains(candidate, StringComparer.OrdinalIgnoreCase))
+                    {
+                        stale.Add(candidate);
+                    }
+                }
+            }
+        }
+        catch
+        {
+            // Ignore malformed external config files safely.
+        }
+
+        return stale;
+    }
+
+    private static bool IsOwnManifestFile(string path)
+    {
+        try
+        {
+            if (!File.Exists(path)) return false;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            if (!doc.RootElement.TryGetProperty("applications", out var apps)) return false;
+            return apps.GetArrayLength() == 1 &&
+                   apps[0].TryGetProperty("app_key", out var keyProp) &&
+                   string.Equals(keyProp.GetString(), ApplicationKey, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+}

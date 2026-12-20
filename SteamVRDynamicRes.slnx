@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SteamVRDynamicRes.App/SteamVRDynamicRes.App.csproj" />
+    <Project Path="src/SteamVRDynamicRes.Core/SteamVRDynamicRes.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SteamVRDynamicRes.Tests/SteamVRDynamicRes.Tests.csproj" />
+  </Folder>
+  <Folder Name="/vendor/" />
+  <Folder Name="/vendor/openvr/">
+    <Project Path="vendor/openvr/OpenVRBindings.csproj" />
+  </Folder>
+</Solution>
