@@ -1,7 +1,12 @@
 <div align="center">
   <img src="src/SteamVRDynamicRes.App/Assets/logo.png" width="84" height="84" alt="SteamVR DynamicRes Logo" />
   <h1>SteamVR DynamicRes</h1>
-  <p><strong>按显卡 3D 占用率与帧率收益自动动态调节 SteamVR 渲染分辨率</strong></p>
+  <p><strong>Dynamic SteamVR render resolution controller driven by GPU 3D occupancy &amp; framerate gain</strong></p>
+  <p>
+    <strong>English</strong> &nbsp;|&nbsp;
+    <a href="README.zh-CN.md">简体中文</a> &nbsp;|&nbsp;
+    <a href="README.ja.md">日本語</a>
+  </p>
   <p>
     <a href="https://github.com/limelisest/SteamVRDynamicRes/releases">
       <img src="https://img.shields.io/github/v/release/limelisest/SteamVRDynamicRes?color=5ea2ff&label=Release" alt="Latest Release" />
@@ -14,286 +19,284 @@
 
 ---
 
-## 这是什么？
+## Why SteamVR DynamicRes?
 
-在使用单眼 4K 等高分辨率 VR 头显搭配中端显卡游玩 **VRChat** 等负载波动极大的游戏时，经常会遇到一个矛盾：
+When pairing a high-resolution headset (such as single-eye 4K) with a mid-range GPU in heavily fluctuating VR titles like **VRChat**:
 
-- 轻负载地图可以稳跑高分辨率，画面非常清晰；
-- 一进入优化较差的地图或复杂光影/镜子场景，显卡瞬间吃满导致帧率暴跌；
-- 而传统只盯「固定目标 FPS」的动态分辨率工具，在人多房 **CPU 瓶颈**（例如 CPU 跑 50 FPS、显卡实际只占 65%）时依然会强行拉低分辨率，导致画面变糊却换不到任何帧率提升。
+- Lightweight worlds run smoothly at crisp native resolution;
+- Poorly optimized worlds, heavy post-processing, or mirrors immediately saturate the GPU and tank framerate;
+- Traditional "fixed target FPS" scalers blindly blur the image during **CPU bottlenecks** (e.g., crowded instances where your CPU runs at 50 FPS while the GPU sits at 65% utilization).
 
-**SteamVR DynamicRes** 采用 **显卡 3D 渲染占用率 + 帧率收益双判据** 控制：
+**SteamVR DynamicRes** tracks **GPU 3D engine occupancy + real framerate gain**:
 
-- **显卡没满就死守画质**：CPU 瓶颈时绝不盲目降分辨率；
-- **显卡吃满再阶梯救场**：持续超出降档阈值且低于目标帧率时逐步降低 SteamVR 渲染分辨率（VRChat 等支持运行时缩放的应用无需重启即可即时生效）；
-- **过冲试探 + 无收益自动回弹**：遇到 CPU 或显存天花板导致连续降档也换不到帧率提升时，自动**回弹恢复到试探前的高分辨率**保画质，绝不白糊，也不会永久锁死；
-- **空闲算力换清晰度**：离开重载场景或帧率达标且显卡有余量时，平滑拉回高分辨率。
+- **Preserve sharpness during CPU bottlenecks**: If the GPU is not saturated, resolution stays untouched.
+- **Step down only when the GPU is the bottleneck**: Smoothly scales SteamVR render resolution on the fly without restarting VRChat.
+- **Overshoot probe &amp; automatic rollback**: If stepping down yields neither higher FPS nor lower GPU frametime (CPU/VRAM ceiling), it **automatically rolls back to the sharper baseline** instead of staying blurry or locking up.
+- **Turn spare GPU headroom back into clarity**: Gradually scales back up once heavy load passes or target FPS is met with spare headroom.
 
 ---
 
-## 界面预览
+## Preview
 
-### 主界面（简化模式）
+### Main Window (Simple Mode)
 <p align="center">
-  <img src="docs/images/preview-simple.png" width="760" alt="主界面（简化模式）" />
+  <img src="docs/images/preview-simple.png" width="760" alt="Main Window (Simple Mode)" />
 </p>
 
-### 高级模式与设置面板
+### Advanced Mode &amp; Settings
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/preview-advanced.png" alt="高级模式" />
+      <img src="docs/images/preview-advanced.png" alt="Advanced Mode" />
       <br />
-      <sub><strong>高级模式</strong>（展开节奏与步长微调）</sub>
+      <sub><strong>Advanced Mode</strong> (timing &amp; step fine-tuning)</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/preview-settings.png" alt="设置面板" />
+      <img src="docs/images/preview-settings.png" alt="Settings Panel" />
       <br />
-      <sub><strong>设置面板</strong>（显卡检测、SteamVR 联动与保护）</sub>
+      <sub><strong>Settings Panel</strong> (GPU backend, SteamVR integration &amp; guards)</sub>
     </td>
   </tr>
 </table>
 
 ---
 
-## 核心特性
+## Key Features
 
-- **三路显卡监控（全厂商支持）**：
-  - **NVIDIA**：原生调用驱动 `nvml.dll`（3D 核心占用、显存、核心频率与功耗，独立于串流 NVENC 视频编码）；
-  - **AMD**：原生调用驱动 `amdadlx64.dll`（ADLX，支持 RX 5000 / 6000 / 7000 / 9000 独显与 Ryzen 核显，读 3D 占用、显存、频率与功耗）；
-  - **通用模式（Intel / 兜底）**：使用 Windows 原生 PDH 3D 引擎计数器 + DXGI 显卡 LUID 精确匹配，不依赖特定显卡驱动。
-  - 默认 `自动` 模式会根据你选择的显卡自动匹配最佳后端。
-- **实时单眼像素联动**：未连接 SteamVR 时显示百分比；连上 SteamVR 后，当前分辨率与最低/最高分辨率会自动附加真实单眼渲染像素（如 `30% · 1880*1880`），拖动时实时换算。
-- **一体化拖拽参数条**：所有数值项支持 **按住左右拖动改值**（按住 `Shift` 精细微调）、**直接点击输入数字**，改动即时生效并自动保存。
-- **SteamVR 生命周期联动**：
-  - 支持 **跟随 SteamVR 自动启动**，并采用动态清单路径同步——即使后续把程序文件夹移动到别的位置，下次连接 SteamVR 也会自动清理旧路径并修复新启动路径；
-  - 支持 **随 SteamVR 启动自动隐藏到托盘**、**跟随 SteamVR 退出自动关闭**；
-  - 首次修改分辨率前自动备份原 SteamVR 设置，**退出或点击「还原」自动恢复**，不会把 SteamVR 永久锁在低分辨率。
-
----
-
-## 快速开始
-
-### 1. 运行要求
-- **系统**：Windows 10 / 11 (64 位)
-- **运行时**：需要安装 **[.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0)**（发布包不含运行时，体积仅约 660 KB）
-- **兼容游戏**：支持运行中实时响应 SteamVR `supersampleScale` 变化的应用（如 **VRChat**、Resonite、ChilloutVR 等）
-
-### 2. 下载与运行
-1. 前往 [**Releases**](https://github.com/limelisest/SteamVRDynamicRes/releases) 下载最新的 `SteamVRDynamicRes-vX.X.X-win-x64.zip`。
-2. 解压到任意固定目录，双击运行 `SteamVRDynamicRes.exe`。
-3. 正常启动 **SteamVR** 和 **VRChat**，工具会在后台自动连接（未运行 SteamVR 时静默等待，不会主动拉起 SteamVR）。
-
-### 3. 日常操作技巧
-- **改数值**：鼠标放在任意参数条上**按住左右拖动**即可平滑调值；拖动时按住 `Shift` 键进入精细微调；**直接单击**可键盘输入纯数字（`Enter` 确认，`Esc` 取消）。
-- **快捷按钮**：左上信息区提供 `100%`（快速拉满测试）和 `还原`（立刻恢复接管前的 SteamVR 原始设置）。
-- **后台常驻**：点击右下角 `托盘` 隐藏到右下角系统托盘，双击托盘图标恢复主窗口；建议在「设置」中开启 **跟随 SteamVR 自动启动** 与 **随 SteamVR 启动时隐藏到托盘**。
-- **VRChat 搭配建议**：单眼高分头显本身像素密度很高，建议在 VRChat 画面设置中关闭或降低 **MSAA（如 2x 或关闭）**，把 GPU 算力留给有效分辨率和帧率。
+- **Multi-Vendor GPU Telemetry (Zero External Dependencies)**:
+  - **NVIDIA**: Native `nvml.dll` (3D core occupancy, VRAM, graphics clock &amp; board power; isolated from NVENC streaming encoder).
+  - **AMD**: Native `amdadlx64.dll` (ADLX SDK for RX 5000/6000/7000/9000 dGPUs and Ryzen iGPUs; 3D occupancy, VRAM, clock &amp; power).
+  - **Universal Fallback (Intel / Any WDDM GPU)**: Windows PDH 3D Engine performance counters matched by exact DXGI adapter LUID.
+  - `Auto` mode selects the best backend automatically for your chosen GPU.
+- **Live Per-Eye Pixel Readout**: Shows percentages offline, and automatically displays real per-eye pixel dimensions once connected to SteamVR (e.g., `30% · 1880*1880`), updating live as you scrub.
+- **Drag-to-Scrub Controls**: Press and drag left/right on any parameter bar (hold `Shift` for fine adjustment), or click directly to type a number. Changes apply and save immediately.
+- **SteamVR Lifecycle Integration**:
+  - **Auto-launch with SteamVR** using dynamic manifest synchronization—moving the folder automatically cleans up stale manifest paths and re-registers the new executable path.
+  - Supports **start minimized to tray**, **exit with SteamVR**, and **automatic original resolution restore on exit**.
 
 ---
 
-## 参数说明
+## Getting Started
 
-### 1. 核心参数（简化模式）
+### 1. Requirements
+- **OS**: Windows 10 / 11 (64-bit)
+- **Runtime**: **[.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0)** (framework-dependent package, ~660 KB)
+- **Supported Apps**: OpenVR/SteamVR titles that apply live `supersampleScale` changes without restarting (e.g., **VRChat**, Resonite, ChilloutVR).
+
+### 2. Installation &amp; Usage
+1. Download the latest `SteamVRDynamicRes-vX.X.X-win-x64.zip` from [**Releases**](https://github.com/limelisest/SteamVRDynamicRes/releases).
+2. Extract to any folder and run `SteamVRDynamicRes.exe`.
+3. Launch **SteamVR** and **VRChat** as usual—the app connects automatically in background mode without forcefully starting SteamVR.
+
+### 3. Quick Tips
+- **Adjust values**: Drag left/right on any parameter row (`Shift` for fine steps), or single-click to type a number (`Enter` to confirm, `Esc` to cancel).
+- **Quick actions**: Use `100%` to test full resolution or `Restore` to revert SteamVR's original supersampling settings immediately.
+- **VRChat tip**: On high-pixel-density headsets (e.g., 4K per eye), lowering or disabling in-game **MSAA** frees substantial GPU fill-rate and VRAM.
+
+---
+
+## Parameters Reference
+
+### 1. Core Parameters (Simple Mode)
 
 <table>
   <thead>
     <tr>
-      <th align="left" width="130">参数</th>
-      <th align="center" width="88">默认</th>
-      <th align="left">说明</th>
+      <th align="left" width="165">Parameter</th>
+      <th align="center" width="88">Default</th>
+      <th align="left">Description</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><strong>目标帧率</strong></td>
+      <td><strong>Target FPS</strong></td>
       <td align="center"><code>60FPS</code></td>
-      <td>满意帧率线。实际帧率达标时不再降分辨率；设为 <code>0</code> 表示忽略帧率，纯按 GPU 占用调节。</td>
+      <td>Satisfaction target. Stops scaling down once FPS reaches this value; set to <code>0</code> to scale purely by GPU occupancy.</td>
     </tr>
     <tr>
-      <td><strong>降档阈值</strong></td>
+      <td><strong>Scale-Down Trigger</strong></td>
       <td align="center"><code>90%</code></td>
-      <td>触发降档的 GPU 3D 占用上限。平滑占用持续超该值且低于目标帧率时开始降档。</td>
+      <td>GPU 3D occupancy threshold to start stepping down after being sustained for the hold duration.</td>
     </tr>
     <tr>
-      <td><strong>停降阈值</strong></td>
+      <td><strong>Scale-Down Stop</strong></td>
       <td align="center"><code>80%</code></td>
-      <td>停止降档的缓冲线。降档会持续到 GPU 占用 ≤ 该值才停，之后需再次持续超「降档阈值」才继续降。</td>
+      <td>Hysteresis stop line. Keeps stepping down until GPU drops ≤ this value; re-triggers only after rising above Trigger again.</td>
     </tr>
     <tr>
-      <td><strong>回升阈值</strong></td>
+      <td><strong>Scale-Up Trigger</strong></td>
       <td align="center"><code>65%</code></td>
-      <td>允许恢复画质的 GPU 占用线。低于上限且持续低于该值（或帧率达标且有余量）时缓慢拉回。</td>
+      <td>GPU occupancy threshold to begin gradually restoring resolution when below Max Resolution.</td>
     </tr>
     <tr>
-      <td><strong>最低分辨率</strong></td>
+      <td><strong>Min Resolution</strong></td>
       <td align="center"><code>50%</code></td>
-      <td>清晰度兜底下限，避免菜单文字发糊；连上 SteamVR 后实时显示对应单眼像素。</td>
+      <td>Lower resolution floor to keep UI and text readable; shows per-eye pixels once connected to SteamVR.</td>
     </tr>
     <tr>
-      <td><strong>最高分辨率</strong></td>
+      <td><strong>Max Resolution</strong></td>
       <td align="center"><code>100%</code></td>
-      <td>分辨率上限；负载空闲回升与切图自动恢复均以此值为目标。</td>
+      <td>Upper resolution ceiling for scale-up recovery and post-loading resets.</td>
     </tr>
   </tbody>
 </table>
 
-### 2. 节奏与步长（高级模式）
+### 2. Pacing &amp; Steps (Advanced Mode)
 
-在右侧顶部切换为 **`高级`** 模式后可见：
+Switch the top segmented tab to **`Advanced`** to reveal:
 
 <table>
   <thead>
     <tr>
-      <th align="left" width="130">参数</th>
-      <th align="center" width="88">默认</th>
-      <th align="left">说明</th>
+      <th align="left" width="165">Parameter</th>
+      <th align="center" width="88">Default</th>
+      <th align="left">Description</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><strong>停升阈值</strong></td>
+      <td><strong>Scale-Up Stop</strong></td>
       <td align="center"><code>78%</code></td>
-      <td>回升刹车线。回升过程中 GPU 占用超过该值立即停升，防止来回抖动。</td>
+      <td>Stops scaling up immediately if GPU occupancy exceeds this value to prevent oscillation.</td>
     </tr>
     <tr>
-      <td><strong>降档等待</strong></td>
+      <td><strong>Down Hold</strong></td>
       <td align="center"><code>3.0s</code></td>
-      <td>GPU 持续高于「降档阈值」的观察时间，用来过滤加载模型和转头瞬时尖峰。</td>
+      <td>Seconds GPU must stay above Scale-Down Trigger before starting downscaling (filters loading spikes).</td>
     </tr>
     <tr>
-      <td><strong>回升等待</strong></td>
+      <td><strong>Up Hold</strong></td>
       <td align="center"><code>8.0s</code></td>
-      <td>GPU 持续低于「回升阈值」的观察时间，避免短暂低负载导致频繁升降。</td>
+      <td>Seconds GPU must stay below Scale-Up Trigger before restoring resolution.</td>
     </tr>
     <tr>
-      <td><strong>重载步长</strong></td>
+      <td><strong>Heavy Step Down</strong></td>
       <td align="center"><code>8%</code></td>
-      <td>GPU 严重满载（≥ 97%）时每次下降的幅度，用于烂优化地图快速救场。</td>
+      <td>Resolution drop per step under severe GPU saturation (≥ 97%) for rapid recovery.</td>
     </tr>
     <tr>
-      <td><strong>轻载步长</strong></td>
+      <td><strong>Light Step Down</strong></td>
       <td align="center"><code>4%</code></td>
-      <td>GPU 轻度超载（降档阈值 ~ 96%）时每次下降的幅度，调节更平滑。</td>
+      <td>Resolution drop per step under moderate overload (Trigger to 96%).</td>
     </tr>
     <tr>
-      <td><strong>回升步长</strong></td>
+      <td><strong>Step Up</strong></td>
       <td align="center"><code>5%</code></td>
-      <td>负载空闲后每次回升的分辨率幅度。</td>
+      <td>Resolution increase per step while scaling back up.</td>
     </tr>
     <tr>
-      <td><strong>切换冷却</strong></td>
+      <td><strong>Cooldown</strong></td>
       <td align="center"><code>2.0s</code></td>
-      <td>每次调整分辨率后的稳定等待时间，等游戏完成画幅调整后再重新采样。</td>
+      <td>Settle time after each resolution change so the engine finishes resizing render targets.</td>
     </tr>
     <tr>
-      <td><strong>回升间隔</strong></td>
+      <td><strong>Up Interval</strong></td>
       <td align="center"><code>5.0s</code></td>
-      <td>连续回升阶段每两步之间的时间间隔。</td>
+      <td>Minimum interval between consecutive scale-up steps.</td>
     </tr>
     <tr>
-      <td><strong>平滑窗口</strong></td>
+      <td><strong>Sample Window</strong></td>
       <td align="center"><code>2.5s</code></td>
-      <td>GPU 3D 占用率的滑动平均窗口时长，用于滤除单帧波动噪声。</td>
+      <td>Moving average window for GPU 3D occupancy smoothing.</td>
     </tr>
   </tbody>
 </table>
 
-### 3. 设置项（右下角「设置」）
+### 3. Settings (Bottom-Right Gear Button)
 
-#### 硬件与检测
+#### Hardware &amp; Detection
 <table>
   <thead>
     <tr>
-      <th align="left" width="210">选项</th>
-      <th align="left">说明</th>
+      <th align="left" width="215">Option</th>
+      <th align="left">Description</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><strong>目标显卡</strong></td>
-      <td>选择要监控的物理显卡（与首页显卡下拉框同步，按 LUID 持久化）。</td>
+      <td><strong>Target GPU</strong></td>
+      <td>Select which physical GPU to monitor (synced with the home dropdown, persisted by LUID).</td>
     </tr>
     <tr>
-      <td><strong>检测方式</strong></td>
-      <td><code>自动</code>（按显卡选 NVML / ADLX / 通用）、<code>NVIDIA (NVML)</code>、<code>AMD (ADLX)</code>、<code>通用 (Windows PDH)</code>。</td>
+      <td><strong>Detection Mode</strong></td>
+      <td><code>Auto</code> (NVML / ADLX / Generic by vendor), <code>NVIDIA (NVML)</code>, <code>AMD (ADLX)</code>, or <code>Universal (Windows PDH)</code>.</td>
     </tr>
     <tr>
-      <td><strong>应用过滤</strong></td>
-      <td>留空对所有 VR 游戏生效；填入关键词或 AppID（如 <code>438100</code>）仅对匹配应用生效。</td>
+      <td><strong>App Filter</strong></td>
+      <td>Leave empty for all VR apps; enter a keyword or Steam AppID (e.g., <code>438100</code> for VRChat only).</td>
     </tr>
   </tbody>
 </table>
 
-#### SteamVR 联动
+#### SteamVR Integration
 <table>
   <thead>
     <tr>
-      <th align="left" width="210">选项</th>
-      <th align="left">说明</th>
+      <th align="left" width="215">Option</th>
+      <th align="left">Description</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><strong>跟随 SteamVR 自动启动</strong></td>
-      <td>通过官方 OpenVR 清单注册随 SteamVR 启动；移动程序目录后会自动清理旧路径并更新。</td>
+      <td><strong>Auto-Launch with SteamVR</strong></td>
+      <td>Registers an OpenVR manifest for automatic startup; automatically repairs the path if the app folder is moved.</td>
     </tr>
     <tr>
-      <td><strong>随 SteamVR 启动时隐藏到托盘</strong></td>
-      <td>由 SteamVR 拉起时静默进入托盘，不弹出主窗口。</td>
+      <td><strong>Start Minimized to Tray</strong></td>
+      <td>Starts silently in the system tray when launched by SteamVR.</td>
     </tr>
     <tr>
-      <td><strong>跟随 SteamVR 退出自动关闭</strong></td>
-      <td>SteamVR 退出时自动关闭本程序（并按设置还原分辨率）。</td>
+      <td><strong>Exit with SteamVR</strong></td>
+      <td>Automatically closes the app (and restores original resolution) when SteamVR shuts down.</td>
     </tr>
   </tbody>
 </table>
 
-#### 调节与保护
+#### Scaling &amp; Protection
 <table>
   <thead>
     <tr>
-      <th align="left" width="210">选项</th>
-      <th align="left">说明</th>
+      <th align="left" width="215">Option</th>
+      <th align="left">Description</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><strong>防低频误降 (NVML)</strong></td>
-      <td>识别显卡节能低频状态，避免「低频虚高占用 → 越降越低频」死循环。</td>
+      <td><strong>Low-Clock Guard (NVML)</strong></td>
+      <td>Prevents false downscaling caused by GPU power-saving downclocking inflating percentage occupancy.</td>
     </tr>
     <tr>
-      <td><strong>无帧数收益自动回弹画质</strong></td>
-      <td>连续试探降 2 档后若无 FPS 提升或 GPU 帧时间明显缩短，自动回弹至试探前的高分辨率，15 秒后（或帧率继续下降/切图时）自动重探。</td>
+      <td><strong>Rollback on No FPS Gain</strong></td>
+      <td>If 2 probe steps yield neither higher FPS nor lower GPU frametime, rolls back to the sharper baseline and retries after 15s (or immediately on FPS drop / map load).</td>
     </tr>
     <tr>
-      <td><strong>切图后恢复最高分辨率</strong></td>
-      <td>检测到地图加载过场结束后，立即恢复至「最高分辨率」开局。</td>
+      <td><strong>Reset Max Res on Map Load</strong></td>
+      <td>Restores Max Resolution immediately after a scene loading transition finishes.</td>
     </tr>
     <tr>
-      <td><strong>仅在游戏运行时生效</strong></td>
-      <td>仅在有 VR 场景应用运行时调节，纯 SteamVR 空闲环境不动分辨率。</td>
+      <td><strong>Active Only in VR Apps</strong></td>
+      <td>Pauses dynamic scaling when no VR scene application is running.</td>
     </tr>
     <tr>
-      <td><strong>退出时还原 SteamVR 原分辨率</strong></td>
-      <td>退出时自动还原接管前的 SteamVR <code>supersampleScale</code> 与手动覆盖开关。</td>
+      <td><strong>Restore Resolution on Exit</strong></td>
+      <td>Restores the backed-up original SteamVR <code>supersampleScale</code> and manual override flag on exit.</td>
     </tr>
   </tbody>
 </table>
 
 ---
 
-## 从源码构建（开发者）
+## Building from Source
 
-环境要求：`.NET 10 SDK`（Windows x64），无任何第三方 NuGet 依赖。
+Requires **.NET 10 SDK** (Windows x64). Zero third-party NuGet dependencies.
 
 ```powershell
-# 运行 14 项单元测试与硬件监控实测 + 隔离测试环境冒烟验证（输出到 runtime-test/）
+# Run 14 unit + hardware tests & isolated GUI smoke test (-> runtime-test/)
 .\build-test.ps1
 
-# 部署/更新本地常驻运行包（输出到 runtime/，自动保留个人 config.json 与自启清单）
+# Deploy/update local resident package (-> runtime/, preserves user config & manifest)
 .\deploy-local.ps1
 
-# 打包干净的对外分发包（输出到 dist/，不含 .NET 运行时与个人配置）
+# Build clean framework-dependent distribution archive (-> dist/)
 .\build-dist.ps1
 ```
