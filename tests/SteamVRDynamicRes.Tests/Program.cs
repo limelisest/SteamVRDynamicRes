@@ -128,8 +128,8 @@ RunTest("Low-clock power saving guard prevents false downscaling", () =>
     }
 });
 
-// 4. 无效降档熔断器（模拟爆显存 / CPU 锁死，连续降 2 档 GPU 帧时间和 FPS 毫无变化）
-RunTest("Stall circuit breaker trips after 2 ineffective downscale steps", () =>
+// 4. 过冲试探 + 无帧数收益自动回弹画质，且 15 秒后自动恢复重探（绝不永久卡死）
+RunTest("Overshoot probe rolls back to sharper baseline when no FPS/GPU-time gain and recovers after timeout", () =>
 {
     var ctrl = new DynamicResolutionController();
     var cfg = new DynamicResConfig
@@ -144,16 +144,62 @@ RunTest("Stall circuit breaker trips after 2 ineffective downscale steps", () =>
 
     var res = 100;
     ControllerDecision last = default!;
+    double rollbackTime = -1;
     for (double t = 0; t <= 15.0; t += 0.5)
     {
-        // GPU frametime stuck at 22ms, FPS stuck at 40, util stuck at 95% despite resolution dropping
+        // Simulate CPU/VRAM ceiling: FPS stuck at 40, GPU frametime stuck at 22ms despite resolution dropping 100 -> 95 -> 90
         last = ctrl.Step(t, cfg, MakeGpu(95), MakeVr(res, fps: 40, gpuMs: 22f));
-        if (last.IsResolutionChanged) res = last.TargetResolutionPercent!.Value;
-        if (last.State == ControllerState.CircuitBreakerTripped) break;
+        if (last.IsResolutionChanged)
+        {
+            res = last.TargetResolutionPercent!.Value;
+            if (last.State == ControllerState.CircuitBreakerTripped)
+            {
+                rollbackTime = t;
+                break;
+            }
+        }
     }
 
-    Assert(last.State == ControllerState.CircuitBreakerTripped, $"Expected CircuitBreakerTripped, got {last.State}");
-    Assert(res == 90, $"Expected circuit breaker to stop after 2 steps (100 -> 95 -> 90), got {res}%");
+    Assert(rollbackTime >= 0, "Expected overshoot rollback to trigger after 2 fruitless probe steps");
+    Assert(res == 100, $"Expected rollback to restore sharper baseline 100%, got {res}%");
+
+    // Advance past cooldown + 15s guard timeout -> should automatically recover to Idle (never stuck forever!)
+    for (double t = rollbackTime + 0.5; t <= rollbackTime + 18.0; t += 0.5)
+    {
+        last = ctrl.Step(t, cfg, MakeGpu(95), MakeVr(res, fps: 40, gpuMs: 22f));
+        if (last.State == ControllerState.Idle) break;
+    }
+    Assert(last.State == ControllerState.Idle, $"Expected auto-recovery to Idle after 15s guard timeout, got {last.State}");
+});
+
+// 4b. 重载持续降档时，即使 GPU 占用一直 97%，只要 FPS 在涨就绝不回弹、继续降到位
+RunTest("Sustained high GPU occupancy keeps scaling down when FPS is climbing", () =>
+{
+    var ctrl = new DynamicResolutionController();
+    var cfg = new DynamicResConfig
+    {
+        EnableStallCircuitBreaker = true,
+        ScaleDownHoldSeconds = 2.0,
+        CooldownSeconds = 1.5,
+        HeavyLoadStepDownPercent = 8,
+        LightLoadStepDownPercent = 8,
+        MinResolutionPercent = 50,
+        TargetFps = 60,
+        SampleWindowSeconds = 1.0
+    };
+
+    var res = 100;
+    for (double t = 0; t <= 15.0; t += 0.5)
+    {
+        // GPU stays saturated at 97%, but each 8% drop adds +5 FPS (real GPU bottleneck!)
+        var fps = 36 + (100 - res) * 0.7;
+        var gpuMs = Math.Max(10f, 24f - (100 - res) * 0.25f);
+        var d = ctrl.Step(t, cfg, MakeGpu(97), MakeVr(res, fps: fps, gpuMs: gpuMs));
+        if (d.IsResolutionChanged) res = d.TargetResolutionPercent!.Value;
+        Assert(d.State != ControllerState.CircuitBreakerTripped, $"Must NOT falsely roll back while FPS is climbing (t={t}, res={res}%, fps={fps:0.0})");
+    }
+
+    Assert(res <= 68, $"Expected resolution to keep stepping down toward target FPS, ended at {res}%");
 });
 
 // 5. 平滑回升（GPU <= 65% 持续 8 秒开始升，> 78% 停升）
@@ -315,6 +361,7 @@ RunTest("SteamVrAutoLaunchManager generates valid movable vrmanifest JSON", () =
         Assert(File.Exists(manifestPath), "Manifest file should be written");
         var text = File.ReadAllText(manifestPath);
         Assert(text.Contains(SteamVrAutoLaunchManager.ApplicationKey, StringComparison.Ordinal), "Missing app_key");
+        Assert(text.Contains("\"is_dashboard_overlay\": true", StringComparison.Ordinal), "Must set is_dashboard_overlay=true for SteamVR auto-launch");
         Assert(text.Contains("--minimized", StringComparison.Ordinal), "Missing --minimized argument");
         Assert(text.Contains("SteamVRDynamicRes.exe", StringComparison.Ordinal), "Missing executable path");
     }

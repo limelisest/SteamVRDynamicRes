@@ -441,11 +441,8 @@ public partial class MainWindow : Window
     {
         if (_loadingUi || _syncingAutoLaunchUi || _service == null) return;
         var desired = SteamVrAutoLaunchCheck.IsChecked ?? false;
-        _service.TrySetSteamVrAutoLaunch(desired, out var status);
-        if (!string.IsNullOrWhiteSpace(status))
-        {
-            AutoLaunchHintText.Text = status;
-        }
+        AutoLaunchHintText.Text = "正在同步 SteamVR...";
+        _ = Task.Run(() => _service.TrySetSteamVrAutoLaunch(desired, out _));
     }
 
     private void OnAutoLaunchStateChanged(bool enabled, string status)

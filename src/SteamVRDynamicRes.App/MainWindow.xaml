@@ -336,7 +336,7 @@
                                 <StackPanel>
                                     <TextBlock Text="调节与保护" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
                                     <CheckBox x:Name="LowClockGuardCheck" Content="防低频误降 (NVML)" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
-                                    <CheckBox x:Name="CircuitBreakerCheck" Content="连续无改善停止降档" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
+                                    <CheckBox x:Name="CircuitBreakerCheck" Content="无帧数收益自动回弹画质" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
                                     <CheckBox x:Name="LoadingResetCheck" Content="切图后恢复最高分辨率" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
                                     <CheckBox x:Name="OnlyWhenAppRunningCheck" Content="仅在游戏运行时生效" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
                                     <CheckBox x:Name="RestoreOnExitCheck" Content="退出时还原 SteamVR 原分辨率" Style="{StaticResource ToggleSwitch}" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
@@ -354,7 +354,7 @@
                             <StackPanel VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
                                     <TextBlock x:Name="AboutTitleText" Text="SteamVR DynamicRes" FontSize="16" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="AboutVersionText" Text="v0.3.0" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource AccentBlue}" Margin="8,0,0,1" VerticalAlignment="Bottom"/>
+                                    <TextBlock x:Name="AboutVersionText" Text="v0.3.1" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource AccentBlue}" Margin="8,0,0,1" VerticalAlignment="Bottom"/>
                                 </StackPanel>
                                 <TextBlock Text="按显卡 3D 占用动态调节 SteamVR 分辨率" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                             </StackPanel>

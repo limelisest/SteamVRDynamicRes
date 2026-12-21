@@ -28,12 +28,22 @@ $running = Get-Process -Name "SteamVRDynamicRes" -ErrorAction SilentlyContinue |
 foreach ($p in $running) {
     Write-Host "Stopping existing local runtime PID=$($p.Id)..."
     $p.CloseMainWindow() | Out-Null
-    if (-not $p.WaitForExit(3000)) { Stop-Process -Id $p.Id -Force }
+    if (-not $p.WaitForExit(3000)) {
+        Stop-Process -Id $p.Id -Force
+        $p.WaitForExit(3000) | Out-Null
+    }
 }
+if ($running) { Start-Sleep -Milliseconds 300 }
 
 $preserveNames = @("config.json", "steamvr-restore-backup.json", "steamvrdynamicres.vrmanifest")
 Get-ChildItem $stagingDir -File | Where-Object { $preserveNames -notcontains $_.Name } | ForEach-Object {
-    Copy-Item $_.FullName (Join-Path $runtimeDir $_.Name) -Force
+    $dst = Join-Path $runtimeDir $_.Name
+    if (Test-Path $dst) {
+        $srcHash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+        $dstHash = (Get-FileHash $dst -Algorithm SHA256).Hash
+        if ($srcHash -eq $dstHash) { return }
+    }
+    Copy-Item $_.FullName $dst -Force
 }
 
 Remove-Item $stagingDir -Recurse -Force -ErrorAction SilentlyContinue

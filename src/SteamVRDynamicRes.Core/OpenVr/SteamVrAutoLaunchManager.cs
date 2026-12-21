@@ -7,7 +7,8 @@ namespace SteamVRDynamicRes.Core.OpenVr;
 /// <summary>
 /// Manages SteamVR auto-launch manifest registration using the official OpenVR Applications API.
 /// Mirrors VRDesktopHUB's movable-path strategy: discovers stale manifests from openvrpaths.vrpath/appconfig.json,
-/// removes outdated moved paths, rewrites the manifest next to the current executable, and preserves or updates auto-launch.
+/// removes outdated moved paths, rewrites the manifest next to the current executable, waits for SteamVR indexing,
+/// and preserves or updates auto-launch.
 /// </summary>
 public static class SteamVrAutoLaunchManager
 {
@@ -31,47 +32,75 @@ public static class SteamVrAutoLaunchManager
 
     public static string BuildManifestJson(string executablePath, bool startMinimized)
     {
-        var payload = new
-        {
-            source = "builtin",
-            applications = new[]
+        // Note: SteamVR requires "is_dashboard_overlay": true for any background/overlay app
+        // to be eligible for SetApplicationAutoLaunch (otherwise SteamVR returns InvalidApplication).
+        object appEntry = startMinimized
+            ? new
             {
-                new
+                app_key = ApplicationKey,
+                launch_type = "binary",
+                binary_path_windows = executablePath,
+                arguments = "--minimized",
+                is_dashboard_overlay = true,
+                strings = new
                 {
-                    app_key = ApplicationKey,
-                    launch_type = "binary",
-                    binary_path_windows = executablePath,
-                    arguments = startMinimized ? "--minimized" : string.Empty,
-                    is_dashboard_overlay = false,
-                    strings = new
+                    en_us = new
                     {
-                        en_us = new
-                        {
-                            name = "SteamVR DynamicRes",
-                            description = "Dynamic SteamVR render resolution controller driven by GPU occupancy"
-                        },
-                        zh_cn = new
-                        {
-                            name = "SteamVR 动态分辨率",
-                            description = "根据显卡 3D 占用率自动调整 SteamVR 渲染分辨率"
-                        }
+                        name = "SteamVR DynamicRes",
+                        description = "Dynamic SteamVR render resolution controller driven by GPU occupancy"
+                    },
+                    zh_cn = new
+                    {
+                        name = "SteamVR 动态分辨率",
+                        description = "根据显卡 3D 占用率自动调整 SteamVR 渲染分辨率"
                     }
                 }
             }
+            : new
+            {
+                app_key = ApplicationKey,
+                launch_type = "binary",
+                binary_path_windows = executablePath,
+                is_dashboard_overlay = true,
+                strings = new
+                {
+                    en_us = new
+                    {
+                        name = "SteamVR DynamicRes",
+                        description = "Dynamic SteamVR render resolution controller driven by GPU occupancy"
+                    },
+                    zh_cn = new
+                    {
+                        name = "SteamVR 动态分辨率",
+                        description = "根据显卡 3D 占用率自动调整 SteamVR 渲染分辨率"
+                    }
+                }
+            };
+
+        var payload = new
+        {
+            source = "builtin",
+            applications = new[] { appEntry }
         };
 
         return JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
     }
 
-    public static void WriteManifestFile(string manifestPath, string executablePath, bool startMinimized)
+    /// <summary>
+    /// Writes the manifest file if missing or changed. Returns true if the file content changed on disk.
+    /// </summary>
+    public static bool WriteManifestFile(string manifestPath, string executablePath, bool startMinimized)
     {
         var content = BuildManifestJson(executablePath, startMinimized);
-        if (!File.Exists(manifestPath) || File.ReadAllText(manifestPath) != content)
+        if (File.Exists(manifestPath) && File.ReadAllText(manifestPath) == content)
         {
-            var dir = Path.GetDirectoryName(manifestPath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-            File.WriteAllText(manifestPath, content, new UTF8Encoding(false));
+            return false;
         }
+
+        var dir = Path.GetDirectoryName(manifestPath);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(manifestPath, content, new UTF8Encoding(false));
+        return true;
     }
 
     /// <summary>
@@ -99,24 +128,32 @@ public static class SteamVrAutoLaunchManager
         var exePath = GetCurrentExecutablePath();
         var manifestPath = GetCurrentManifestPath();
 
-        // Always keep local manifest up-to-date even before calling OpenVR.
-        WriteManifestFile(manifestPath, exePath, startMinimized);
-
         var apps = OpenVR.Applications;
         if (apps == null)
         {
+            WriteManifestFile(manifestPath, exePath, startMinimized);
             status = "SteamVR 未连接，清单已更新，连接后自动同步";
             return false;
         }
 
-        var oldAuto = apps.IsApplicationInstalled(ApplicationKey) && apps.GetApplicationAutoLaunch(ApplicationKey);
+        var wasInstalled = apps.IsApplicationInstalled(ApplicationKey);
+        var oldAuto = wasInstalled && apps.GetApplicationAutoLaunch(ApplicationKey);
         var targetAuto = desiredAutoLaunch ?? oldAuto;
         var previousExe = ReadRegisteredExecutable(apps);
         var staleManifests = FindStaleRegisteredManifests(manifestPath, previousExe);
+        var manifestChanged = WriteManifestFile(manifestPath, exePath, startMinimized);
+
+        // Also check whether SteamVR's live registration already treats this app as an overlay.
+        var isOverlayPropErr = EVRApplicationError.None;
+        var isRegisteredOverlay = wasInstalled &&
+            apps.GetApplicationPropertyBool(ApplicationKey, EVRApplicationProperty.IsDashboardOverlay_Bool, ref isOverlayPropErr) &&
+            isOverlayPropErr == EVRApplicationError.None;
 
         var needsReRegister =
+            manifestChanged ||
             staleManifests.Count > 0 ||
-            !apps.IsApplicationInstalled(ApplicationKey) ||
+            !wasInstalled ||
+            !isRegisteredOverlay ||
             !string.Equals(previousExe, exePath, StringComparison.OrdinalIgnoreCase);
 
         try
@@ -131,6 +168,10 @@ public static class SteamVrAutoLaunchManager
                 if (apps.IsApplicationInstalled(ApplicationKey))
                 {
                     apps.RemoveApplicationManifest(manifestPath);
+                    for (var i = 0; i < 20 && apps.IsApplicationInstalled(ApplicationKey); i++)
+                    {
+                        Thread.Sleep(50);
+                    }
                 }
 
                 WriteManifestFile(manifestPath, exePath, startMinimized);
@@ -140,18 +181,46 @@ public static class SteamVrAutoLaunchManager
                     status = $"注册 SteamVR 清单失败: {addErr}";
                     return false;
                 }
+
+                // Wait briefly for vrserver to index the newly added manifest before setting auto-launch.
+                for (var i = 0; i < 25; i++)
+                {
+                    if (apps.IsApplicationInstalled(ApplicationKey))
+                    {
+                        var regExe = ReadRegisteredExecutable(apps);
+                        if (string.IsNullOrEmpty(regExe) ||
+                            string.Equals(regExe, exePath, StringComparison.OrdinalIgnoreCase))
+                        {
+                            break;
+                        }
+                    }
+
+                    Thread.Sleep(80);
+                }
             }
 
-            var setErr = apps.SetApplicationAutoLaunch(ApplicationKey, targetAuto);
+            var setErr = EVRApplicationError.None;
+            for (var attempt = 0; attempt < 5; attempt++)
+            {
+                setErr = apps.SetApplicationAutoLaunch(ApplicationKey, targetAuto);
+                if (setErr == EVRApplicationError.None) break;
+                Thread.Sleep(100);
+            }
+
             if (setErr != EVRApplicationError.None)
             {
                 status = $"设置跟随启动失败: {setErr}";
                 return false;
             }
 
+            for (var i = 0; i < 15 && apps.GetApplicationAutoLaunch(ApplicationKey) != targetAuto; i++)
+            {
+                Thread.Sleep(60);
+            }
+
             resultingAutoLaunch = apps.GetApplicationAutoLaunch(ApplicationKey);
             status = staleManifests.Count > 0
-                ? $"已修复移动后的启动路径 ({(resultingAutoLaunch ? "已开启自启" : "未开启自启")})"
+                ? $"已修复移动后的启动路径 ({(resultingAutoLaunch ? "已开启" : "未开启")})"
                 : (resultingAutoLaunch ? "已开启跟随 SteamVR 启动" : "已关闭跟随 SteamVR 启动");
             return true;
         }
