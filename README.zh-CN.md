@@ -40,21 +40,21 @@
 
 ### 主界面（简化模式）
 <p align="center">
-  <img src="docs/images/preview-simple.png" width="760" alt="主界面（简化模式）" />
+  <img src="docs/images/zh/preview-simple.png" width="760" alt="主界面（简化模式）" />
 </p>
 
 ### 高级模式与设置面板
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/preview-advanced.png" alt="高级模式" />
+      <img src="docs/images/zh/preview-advanced.png" alt="高级模式" />
       <br />
       <sub><strong>高级模式</strong>（展开节奏与步长微调）</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/preview-settings.png" alt="设置面板" />
+      <img src="docs/images/zh/preview-settings.png" alt="设置面板" />
       <br />
-      <sub><strong>设置面板</strong>（显卡检测、SteamVR 联动与保护）</sub>
+      <sub><strong>设置面板</strong>（语言切换、显卡检测、SteamVR 联动与保护）</sub>
     </td>
   </tr>
 </table>
@@ -206,7 +206,7 @@
 
 ### 3. 设置项（右下角「设置」）
 
-#### 硬件与检测
+#### 界面与硬件
 <table>
   <thead>
     <tr>
@@ -215,6 +215,10 @@
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><strong>语言</strong></td>
+      <td>支持 <code>自动 (跟随系统)</code> / <code>English</code> / <code>简体中文</code> / <code>日本語</code>，无需重启实时切换全界面与托盘。</td>
+    </tr>
     <tr>
       <td><strong>目标显卡</strong></td>
       <td>选择要监控的物理显卡（与首页显卡下拉框同步，按 LUID 持久化）。</td>

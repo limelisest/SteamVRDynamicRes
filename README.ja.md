@@ -40,21 +40,21 @@
 
 ### メイン画面（シンプルモード）
 <p align="center">
-  <img src="docs/images/preview-simple.png" width="760" alt="メイン画面（シンプルモード）" />
+  <img src="docs/images/ja/preview-simple.png" width="760" alt="メイン画面（シンプルモード）" />
 </p>
 
 ### 詳細モードと設定パネル
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/preview-advanced.png" alt="詳細モード" />
+      <img src="docs/images/ja/preview-advanced.png" alt="詳細モード" />
       <br />
       <sub><strong>詳細モード</strong>（待機時間・ステップ幅の細かな調整）</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/preview-settings.png" alt="設定パネル" />
+      <img src="docs/images/ja/preview-settings.png" alt="設定パネル" />
       <br />
-      <sub><strong>設定パネル</strong>（GPU 検出方式・SteamVR 連動・保護機能）</sub>
+      <sub><strong>設定パネル</strong>（言語切替・GPU 検出方式・SteamVR 連動・保護機能）</sub>
     </td>
   </tr>
 </table>
@@ -204,7 +204,7 @@
 
 ### 3. 設定項目（右下の「設定」ボタン）
 
-#### ハードウェアと検出
+#### 一般とハードウェア
 <table>
   <thead>
     <tr>
@@ -213,6 +213,10 @@
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><strong>言語</strong></td>
+      <td><code>自動 (システム言語)</code> / <code>English</code> / <code>简体中文</code> / <code>日本語</code> を再起動なしで即時切替できます。</td>
+    </tr>
     <tr>
       <td><strong>対象 GPU</strong></td>
       <td>監視する物理 GPU を選択します（メイン画面のドロップダウンと連動、LUID で保存）。</td>

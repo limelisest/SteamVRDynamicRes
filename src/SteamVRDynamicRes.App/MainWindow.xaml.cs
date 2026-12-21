@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using SteamVRDynamicRes.App.Controls;
 using SteamVRDynamicRes.Core.Engine;
+using SteamVRDynamicRes.Core.Localization;
 using SteamVRDynamicRes.Core.Models;
 using SteamVRDynamicRes.Core.Monitoring;
 using Brush = System.Windows.Media.Brush;
@@ -23,7 +24,13 @@ public partial class MainWindow : Window
     private readonly DynamicResolutionService _service;
     private IReadOnlyList<GpuAdapterInfo> _adapters = [];
     private NotifyIcon? _trayIcon;
+    private ToolStripMenuItem? _trayShowItem;
+    private ToolStripMenuItem? _trayToggleItem;
+    private ToolStripMenuItem? _trayExitItem;
+
+    private TelemetrySnapshot? _lastSnapshot;
     private SteamVrFrameSnapshot _lastVrSnapshot = SteamVrFrameSnapshot.Disconnected();
+    private bool _hasCustomAutoLaunchHint;
     private bool _loadingUi;
     private bool _syncingAutoLaunchUi;
 
@@ -42,20 +49,23 @@ public partial class MainWindow : Window
 
         SourceInitialized += (_, _) => WindowThemeHelper.ApplyDarkTitleBar(this);
 
-        PopulateAboutInfo();
         _config = DynamicResConfig.Load();
+        AppStrings.SetLanguage(_config.Language);
+
+        PopulateAboutInfo();
         _service = new DynamicResolutionService(_config);
         _adapters = _service.AvailableAdapters;
 
         WireScrubControls();
         PopulateGpuSelectors();
         PopulateForm(_config);
+        SetupTrayIcon();
+        ApplyLocalization();
 
         _service.TelemetryUpdated += OnTelemetryUpdated;
         _service.AutoLaunchStateChanged += OnAutoLaunchStateChanged;
         _service.ExitRequested += OnServiceExitRequested;
 
-        SetupTrayIcon();
         _service.Start();
         Loaded += OnWindowLoaded;
     }
@@ -69,6 +79,145 @@ public partial class MainWindow : Window
         AboutBuildTimeText.Text = AppBuildInfo.BuildTime;
     }
 
+    private void ApplyLocalization()
+    {
+        static string T(string en, string zh, string ja) => AppStrings.Tr(en, zh, ja);
+
+        // Left info panel
+        EnabledCheck.Content = T("Auto Scale", "自动调节", "自動調整");
+        CurrentResLabel.Text = T("Resolution", "当前分辨率", "現在の解像度");
+        FpsRowLabel.Text = T("FPS", "帧率", "FPS");
+        VramRowLabel.Text = T("VRAM", "显存", "VRAM");
+        GpuRowLabel.Text = T("GPU", "显卡", "GPU");
+        RestoreButton.Content = T("Restore", "还原", "復元");
+        ChartResLegendText.Text = T("Res", "分辨率", "解像度");
+
+        // Right mode tabs & parameters
+        SimpleModeTab.Content = T("Simple", "简化", "シンプル");
+        AdvancedModeTab.Content = T("Advanced", "高级", "詳細");
+        ScrubHintText.Text = T("Drag · Click to type", "拖动调值 · 点击输入", "ドラッグ · クリック入力");
+
+        TargetFpsBox.Label = T("Target FPS", "目标帧率", "目標フレームレート");
+        TriggerDownBox.Label = T("Scale-Down Trigger", "降档阈值", "低下開始しきい値");
+        StopDownBox.Label = T("Scale-Down Stop", "停降阈值", "低下停止しきい値");
+        TriggerUpBox.Label = T("Scale-Up Trigger", "回升阈值", "復帰開始しきい値");
+        MinResBox.Label = T("Min Resolution", "最低分辨率", "最小解像度");
+        MaxResBox.Label = T("Max Resolution", "最高分辨率", "最大解像度");
+
+        AdvancedSectionHeader.Text = T("Pacing & Steps", "节奏与步长", "タイミングとステップ");
+        StopUpBox.Label = T("Scale-Up Stop", "停升阈值", "復帰停止しきい値");
+        DownHoldBox.Label = T("Down Hold", "降档等待", "低下待機時間");
+        UpHoldBox.Label = T("Up Hold", "回升等待", "復帰待機時間");
+        HeavyStepBox.Label = T("Heavy Step Down", "重载步长", "高負荷ステップ");
+        LightStepBox.Label = T("Light Step Down", "轻载步长", "軽負荷ステップ");
+        UpStepBox.Label = T("Step Up", "回升步长", "復帰ステップ");
+        CooldownBox.Label = T("Cooldown", "切换冷却", "切替クールダウン");
+        UpIntervalBox.Label = T("Up Interval", "回升间隔", "復帰間隔");
+        SampleWindowBox.Label = T("Sample Window", "平滑窗口", "平滑化ウィンドウ");
+
+        TrayButtonText.Text = T("Tray", "托盘", "トレイ");
+        TrayButton.ToolTip = T("Hide to system tray", "隐藏到系统托盘", "タスクトレイに隠す");
+        SettingsButtonText.Text = T("Settings", "设置", "設定");
+
+        // Settings dialog tabs & labels
+        SettingsGeneralTab.Content = T("Settings", "设置", "設定");
+        SettingsAboutTab.Content = T("About", "说明", "情報");
+
+        SettingsGeneralSectionLabel.Text = T("General & Hardware", "界面与硬件", "一般とハードウェア");
+        LanguageLabel.Text = T("Language", "语言", "言語");
+        LangAutoItem.Content = T("Auto (System)", "自动 (跟随系统)", "自動 (システム言語)");
+        SettingsGpuLabel.Text = T("Target GPU", "目标显卡", "対象 GPU");
+        SettingsMonitorModeLabel.Text = T("Detection", "检测方式", "検出方式");
+        ModeAutoItem.Content = T("Auto (NVML / ADLX / Generic)", "自动 (按显卡选 NVML / ADLX / 通用)", "自動 (NVML / ADLX / 汎用)");
+        ModeNvmlItem.Content = "NVIDIA (NVML)";
+        ModeAdlxItem.Content = "AMD (ADLX)";
+        ModeGenericItem.Content = T("Universal (Windows PDH)", "通用 (Windows PDH)", "汎用 (Windows PDH)");
+
+        SettingsAppFilterLabel.Text = T("App Filter", "应用过滤", "アプリフィルタ");
+        AppFilterBox.ToolTip = T(
+            "Leave empty for all VR apps; e.g. enter 438100 for VRChat only",
+            "留空对所有 VR 游戏生效；例如填 438100 仅对 VRChat 生效",
+            "空欄で全 VR アプリ対象（例：VRChat のみなら 438100）");
+
+        SettingsSteamVrSectionLabel.Text = T("SteamVR Integration", "SteamVR 联动", "SteamVR 連動");
+        if (!_hasCustomAutoLaunchHint)
+        {
+            AutoLaunchHintText.Text = T("Auto-repairs path if moved", "移动目录后自动更新路径", "フォルダ移動時も自動修復");
+        }
+        SteamVrAutoLaunchCheck.Content = T("Auto-launch with SteamVR", "跟随 SteamVR 自动启动", "SteamVR 連動自動起動");
+        StartMinimizedCheck.Content = T("Start minimized to tray", "随 SteamVR 启动时隐藏到托盘", "連動起動時にトレイへ最小化");
+        ExitWithSteamVrCheck.Content = T("Exit when SteamVR closes", "跟随 SteamVR 退出自动关闭", "SteamVR 終了時に自動終了");
+
+        SettingsProtectionSectionLabel.Text = T("Scaling & Protection", "调节与保护", "制御と保護");
+        LowClockGuardCheck.Content = T("Low-clock guard (NVML)", "防低频误降 (NVML)", "低クロック誤判定防止 (NVML)");
+        CircuitBreakerCheck.Content = T("Rollback on no FPS gain", "无帧数收益自动回弹画质", "FPS 改善なし時の自動ロールバック");
+        LoadingResetCheck.Content = T("Reset max resolution on map load", "切图后恢复最高分辨率", "ロード完了後に最大解像度へ戻す");
+        OnlyWhenAppRunningCheck.Content = T("Active only in VR apps", "仅在游戏运行时生效", "VR アプリ実行中のみ有効");
+        RestoreOnExitCheck.Content = T("Restore original resolution on exit", "退出时还原 SteamVR 原分辨率", "終了時に元の解像度を復元");
+        ResetDefaultsButton.Content = T("Reset Defaults", "恢复默认参数", "初期値に戻す");
+
+        // About tab
+        AboutSubtitleText.Text = T(
+            "Dynamic SteamVR render resolution by GPU 3D occupancy",
+            "按显卡 3D 占用动态调节 SteamVR 分辨率",
+            "GPU 3D 使用率に応じて SteamVR 解像度を自動制御");
+        AboutAuthorLabel.Text = T("Author", "作者", "作者");
+        AboutBuildTimeLabel.Text = T("Build Time", "编译时间", "ビルド日時");
+        AboutGpuSupportLabel.Text = T("GPU Support", "显卡支持", "対応 GPU");
+        AboutGpuSupportText.Text = T(
+            "NVIDIA NVML · AMD ADLX · Windows PDH",
+            "NVIDIA NVML · AMD ADLX · Windows PDH 通用",
+            "NVIDIA NVML · AMD ADLX · Windows PDH 汎用");
+        AboutGuideHeader.Text = T("Guide", "使用说明", "使い方");
+        AboutGuideLine1.Text = T(
+            "• Steps down resolution when GPU stays above trigger; rolls back automatically if no FPS gain is achieved.",
+            "• 超过降档阈值持续下调分辨率，降至停降阈值或达到目标帧率即停；无帧数收益时自动回弹保画质。",
+            "• GPU 使用率がしきい値を超え続けると解像度を下げ、FPS 改善がない場合は自動で元の高解像度へ戻します。");
+        AboutGuideLine2.Text = T(
+            "• Drag left/right on any parameter bar (Shift = fine); single-click to type a number directly.",
+            "• 数值条支持按住左右拖动（Shift 微调），直接点击即可输入数字。",
+            "• パラメータバーは左右ドラッグで調整（Shift で微調整）、クリックで数値入力できます。");
+        AboutGuideLine3.Text = T(
+            "• Auto-launch uses dynamic OpenVR manifest sync and automatically fixes the path if you move the folder.",
+            "• 跟随 SteamVR 启动采用动态清单同步，移动程序目录后会自动修正启动路径。",
+            "• SteamVR 連動起動は動的マニフェスト同期を採用し、フォルダ移動後も自動でパスを修復します。");
+
+        // System tray menu
+        if (_trayShowItem != null) _trayShowItem.Text = T("Show Window", "显示窗口", "ウィンドウを表示");
+        if (_trayToggleItem != null) _trayToggleItem.Text = T("Toggle Auto Scale", "开关自动调节", "自動調整の切替");
+        if (_trayExitItem != null) _trayExitItem.Text = T("Exit", "退出", "終了");
+
+        // Refresh ComboBox visual text & current telemetry strings immediately
+        ForceRefreshComboSelection(LanguageCombo);
+        ForceRefreshComboSelection(MonitorModeCombo);
+        if (_lastSnapshot != null)
+        {
+            RenderTelemetrySnapshot(_lastSnapshot);
+        }
+        else
+        {
+            VrStatusText.Text = T("Waiting for SteamVR", "等待 SteamVR", "SteamVR 待機中");
+            AppText.Text = T("No active VR app", "无运行中的 VR 应用", "実行中の VR アプリなし");
+        }
+    }
+
+    private void ForceRefreshComboSelection(System.Windows.Controls.ComboBox combo)
+    {
+        var idx = combo.SelectedIndex;
+        if (idx < 0) return;
+        var prev = _loadingUi;
+        _loadingUi = true;
+        try
+        {
+            combo.SelectedIndex = -1;
+            combo.SelectedIndex = idx;
+        }
+        finally
+        {
+            _loadingUi = prev;
+        }
+    }
+
     private void PopulateGpuSelectors()
     {
         _loadingUi = true;
@@ -79,10 +228,9 @@ public partial class MainWindow : Window
 
             if (_adapters.Count == 0)
             {
-                var emptyHome = new ComboBoxItem { Content = "默认显卡", Tag = string.Empty };
-                var emptySettings = new ComboBoxItem { Content = "默认显卡", Tag = string.Empty };
-                HomeGpuCombo.Items.Add(emptyHome);
-                SettingsGpuCombo.Items.Add(emptySettings);
+                var label = AppStrings.Tr("Default GPU", "默认显卡", "既定の GPU");
+                HomeGpuCombo.Items.Add(new ComboBoxItem { Content = label, Tag = string.Empty });
+                SettingsGpuCombo.Items.Add(new ComboBoxItem { Content = label, Tag = string.Empty });
                 HomeGpuCombo.SelectedIndex = 0;
                 SettingsGpuCombo.SelectedIndex = 0;
                 return;
@@ -117,6 +265,7 @@ public partial class MainWindow : Window
         var args = Environment.GetCommandLineArgs();
         string? shotPath = null;
         string mode = "simple";
+        string? langOverride = null;
         var startMinimized = false;
 
         for (var i = 0; i < args.Length; i++)
@@ -133,6 +282,10 @@ public partial class MainWindow : Window
             {
                 mode = args[i + 1];
             }
+            else if (i + 1 < args.Length && string.Equals(args[i], "--screenshot-lang", StringComparison.OrdinalIgnoreCase))
+            {
+                langOverride = args[i + 1];
+            }
         }
 
         if (startMinimized && string.IsNullOrEmpty(shotPath))
@@ -143,7 +296,21 @@ public partial class MainWindow : Window
 
         if (string.IsNullOrEmpty(shotPath)) return;
 
-        await Task.Delay(1600);
+        if (!string.IsNullOrEmpty(langOverride))
+        {
+            var forced = langOverride.ToLowerInvariant() switch
+            {
+                "en" => AppLanguage.En,
+                "zh" or "zh-cn" => AppLanguage.ZhCn,
+                "ja" or "jp" => AppLanguage.Ja,
+                _ => AppLanguage.Auto
+            };
+            AppStrings.SetLanguage(forced);
+            SelectComboByTag(LanguageCombo, forced.ToString());
+            ApplyLocalization();
+        }
+
+        await Task.Delay(1400);
         switch (mode.ToLowerInvariant())
         {
             case "advanced":
@@ -212,13 +379,17 @@ public partial class MainWindow : Window
     private void SetupTrayIcon()
     {
         var menu = new ContextMenuStrip();
-        menu.Items.Add("显示窗口", null, (_, _) => Dispatcher.Invoke(RestoreFromTray));
-        menu.Items.Add("开关自动调节", null, (_, _) => Dispatcher.Invoke(() =>
+        _trayShowItem = new ToolStripMenuItem("Show Window", null, (_, _) => Dispatcher.Invoke(RestoreFromTray));
+        _trayToggleItem = new ToolStripMenuItem("Toggle Auto Scale", null, (_, _) => Dispatcher.Invoke(() =>
         {
             EnabledCheck.IsChecked = !(EnabledCheck.IsChecked ?? false);
         }));
+        _trayExitItem = new ToolStripMenuItem("Exit", null, (_, _) => Dispatcher.Invoke(Close));
+
+        menu.Items.Add(_trayShowItem);
+        menu.Items.Add(_trayToggleItem);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("退出", null, (_, _) => Dispatcher.Invoke(Close));
+        menu.Items.Add(_trayExitItem);
 
         _trayIcon = new NotifyIcon
         {
@@ -311,16 +482,8 @@ public partial class MainWindow : Window
 
             SelectGpuComboByConfig(HomeGpuCombo, cfg);
             SelectGpuComboByConfig(SettingsGpuCombo, cfg);
-
-            var targetTag = cfg.GpuMonitorMode.ToString();
-            foreach (ComboBoxItem item in MonitorModeCombo.Items)
-            {
-                if (string.Equals(item.Tag?.ToString(), targetTag, StringComparison.OrdinalIgnoreCase))
-                {
-                    MonitorModeCombo.SelectedItem = item;
-                    break;
-                }
-            }
+            SelectComboByTag(LanguageCombo, cfg.Language.ToString());
+            SelectComboByTag(MonitorModeCombo, cfg.GpuMonitorMode.ToString());
 
             TrendChart.SetThresholds(
                 cfg.ScaleDownTriggerGpuPercent,
@@ -332,6 +495,27 @@ public partial class MainWindow : Window
         finally
         {
             _loadingUi = false;
+        }
+    }
+
+    private void SelectComboByTag(System.Windows.Controls.ComboBox combo, string tag)
+    {
+        var prev = _loadingUi;
+        _loadingUi = true;
+        try
+        {
+            foreach (ComboBoxItem item in combo.Items)
+            {
+                if (string.Equals(item.Tag?.ToString(), tag, StringComparison.OrdinalIgnoreCase))
+                {
+                    combo.SelectedItem = item;
+                    return;
+                }
+            }
+        }
+        finally
+        {
+            _loadingUi = prev;
         }
     }
 
@@ -374,6 +558,13 @@ public partial class MainWindow : Window
         var cfg = _service.GetConfigSnapshot();
         cfg.Enabled = EnabledCheck.IsChecked ?? true;
         cfg.IsAdvancedMode = AdvancedModeTab.IsChecked ?? false;
+
+        if (LanguageCombo.SelectedItem is ComboBoxItem langItem &&
+            Enum.TryParse<AppLanguage>(langItem.Tag?.ToString(), out var lang))
+        {
+            cfg.Language = lang;
+            AppStrings.SetLanguage(lang);
+        }
 
         cfg.TargetFps = TargetFpsBox.Value;
         cfg.ScaleDownTriggerGpuPercent = TriggerDownBox.Value;
@@ -419,6 +610,14 @@ public partial class MainWindow : Window
         PopulateForm(cfg);
     }
 
+    private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingUi || _service == null) return;
+        _hasCustomAutoLaunchHint = false;
+        ApplyAndSaveFromUi();
+        ApplyLocalization();
+    }
+
     private void OnHomeGpuChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loadingUi) return;
@@ -441,7 +640,8 @@ public partial class MainWindow : Window
     {
         if (_loadingUi || _syncingAutoLaunchUi || _service == null) return;
         var desired = SteamVrAutoLaunchCheck.IsChecked ?? false;
-        AutoLaunchHintText.Text = "正在同步 SteamVR...";
+        _hasCustomAutoLaunchHint = true;
+        AutoLaunchHintText.Text = AppStrings.Tr("Syncing SteamVR...", "正在同步 SteamVR...", "SteamVR 同期中...");
         _ = Task.Run(() => _service.TrySetSteamVrAutoLaunch(desired, out _));
     }
 
@@ -455,6 +655,7 @@ public partial class MainWindow : Window
                 SteamVrAutoLaunchCheck.IsChecked = enabled;
                 if (!string.IsNullOrWhiteSpace(status))
                 {
+                    _hasCustomAutoLaunchHint = true;
                     AutoLaunchHintText.Text = status;
                 }
             }
@@ -543,7 +744,8 @@ public partial class MainWindow : Window
     private void OnResetDefaultsClick(object sender, RoutedEventArgs e)
     {
         var keepAdvanced = AdvancedModeTab.IsChecked ?? false;
-        var defaults = new DynamicResConfig { IsAdvancedMode = keepAdvanced };
+        var keepLang = AppStrings.ConfiguredLanguage;
+        var defaults = new DynamicResConfig { IsAdvancedMode = keepAdvanced, Language = keepLang };
         defaults.Sanitize();
         defaults.Save();
         _service.UpdateConfig(defaults);
@@ -560,65 +762,85 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(() =>
         {
+            _lastSnapshot = snap;
             _lastVrSnapshot = snap.SteamVr;
-
-            VrDot.Fill = snap.SteamVr.Connected ? DotConnected : DotDisconnected;
-            VrStatusText.Text = snap.SteamVr.Connected ? "SteamVR 已连接" : "等待 SteamVR";
-            StateText.Text = snap.SteamVr.Connected ? $"· {snap.StatusReason}" : string.Empty;
-
-            if (snap.SteamVr.Connected)
-            {
-                ResPercentText.Text = $"{snap.CurrentResolutionPercent}%";
-                ResPixelsText.Text = snap.SteamVr.HasRenderSize
-                    ? $"· {snap.SteamVr.RenderWidth}*{snap.SteamVr.RenderHeight}"
-                    : string.Empty;
-            }
-            else
-            {
-                ResPercentText.Text = "-- %";
-                ResPixelsText.Text = string.Empty;
-            }
-
-            ResBackupText.Text = snap.OriginalResolutionPercent is int orig ? $"原始 {orig}%" : string.Empty;
-
-            if (snap.Gpu.Available)
-            {
-                GpuPercentText.Text = $"{snap.SmoothedGpuPercent:0}%";
-                MonitorSourceBadge.Text = $"检测: {snap.Gpu.SourceName}";
-
-                VramText.Text = snap.Gpu.VramTotalMb > 0
-                    ? $"{snap.Gpu.VramUsedMb / 1024.0:0.0} / {snap.Gpu.VramTotalMb / 1024.0:0.0} GB"
-                    : (snap.Gpu.VramUsedMb > 0 ? $"{snap.Gpu.VramUsedMb / 1024.0:0.0} GB" : "--");
-
-                PowerClockSubText.Text = FormatClockAndPower(snap.Gpu);
-            }
-            else
-            {
-                GpuPercentText.Text = "-- %";
-                MonitorSourceBadge.Text = "检测: 不可用";
-                VramText.Text = "--";
-                PowerClockSubText.Text = string.Empty;
-            }
-
-            FpsText.Text = snap.SteamVr.Connected ? $"{snap.SteamVr.AppFps:0} FPS" : "--";
-            FrameTimeSubText.Text = snap.SteamVr.Connected
-                ? $"G {snap.SteamVr.GpuFrameTimeMs:0.0}ms / C {snap.SteamVr.CpuFrameTimeMs:0.0}ms"
-                : string.Empty;
-
-            AppText.Text = snap.SteamVr.HasSceneApp ? snap.SteamVr.SceneAppKey : "无运行中的 VR 应用";
-            LastActionText.Text = snap.LastActionMessage ?? string.Empty;
-
-            RefreshResolutionPixelAnnotations();
+            RenderTelemetrySnapshot(snap);
             TrendChart.PushSample(snap.SmoothedGpuPercent, snap.CurrentResolutionPercent);
-
-            if (_trayIcon != null)
-            {
-                var tip = snap.SteamVr.Connected
-                    ? $"GPU {snap.SmoothedGpuPercent:0}% | 分辨率 {snap.CurrentResolutionPercent}% | {snap.SteamVr.AppFps:0} FPS"
-                    : $"GPU {snap.SmoothedGpuPercent:0}% | 等待 SteamVR";
-                _trayIcon.Text = tip.Length > 63 ? tip[..63] : tip;
-            }
         });
+    }
+
+    private void RenderTelemetrySnapshot(TelemetrySnapshot snap)
+    {
+        static string T(string en, string zh, string ja) => AppStrings.Tr(en, zh, ja);
+
+        VrDot.Fill = snap.SteamVr.Connected ? DotConnected : DotDisconnected;
+        VrStatusText.Text = snap.SteamVr.Connected
+            ? T("SteamVR Connected", "SteamVR 已连接", "SteamVR 接続中")
+            : T("Waiting for SteamVR", "等待 SteamVR", "SteamVR 待機中");
+        StateText.Text = snap.SteamVr.Connected ? $"· {snap.StatusReason}" : string.Empty;
+
+        if (snap.SteamVr.Connected)
+        {
+            ResPercentText.Text = $"{snap.CurrentResolutionPercent}%";
+            ResPixelsText.Text = snap.SteamVr.HasRenderSize
+                ? $"· {snap.SteamVr.RenderWidth}*{snap.SteamVr.RenderHeight}"
+                : string.Empty;
+        }
+        else
+        {
+            ResPercentText.Text = "-- %";
+            ResPixelsText.Text = string.Empty;
+        }
+
+        ResBackupText.Text = snap.OriginalResolutionPercent is int orig
+            ? T($"Orig {orig}%", $"原始 {orig}%", $"元 {orig}%")
+            : string.Empty;
+
+        if (snap.Gpu.Available)
+        {
+            GpuPercentText.Text = $"{snap.SmoothedGpuPercent:0}%";
+            var srcLabel = AppStrings.SourceDisplayName(snap.Gpu.SourceName);
+            MonitorSourceBadge.Text = T($"Source: {srcLabel}", $"检测: {srcLabel}", $"検出: {srcLabel}");
+
+            VramText.Text = snap.Gpu.VramTotalMb > 0
+                ? $"{snap.Gpu.VramUsedMb / 1024.0:0.0} / {snap.Gpu.VramTotalMb / 1024.0:0.0} GB"
+                : (snap.Gpu.VramUsedMb > 0 ? $"{snap.Gpu.VramUsedMb / 1024.0:0.0} GB" : "--");
+
+            PowerClockSubText.Text = FormatClockAndPower(snap.Gpu);
+        }
+        else
+        {
+            GpuPercentText.Text = "-- %";
+            MonitorSourceBadge.Text = T("Source: N/A", "检测: 不可用", "検出: 不可");
+            VramText.Text = "--";
+            PowerClockSubText.Text = string.Empty;
+        }
+
+        FpsText.Text = snap.SteamVr.Connected ? $"{snap.SteamVr.AppFps:0} FPS" : "--";
+        FrameTimeSubText.Text = snap.SteamVr.Connected
+            ? $"G {snap.SteamVr.GpuFrameTimeMs:0.0}ms / C {snap.SteamVr.CpuFrameTimeMs:0.0}ms"
+            : string.Empty;
+
+        AppText.Text = snap.SteamVr.HasSceneApp
+            ? snap.SteamVr.SceneAppKey
+            : T("No active VR app", "无运行中的 VR 应用", "実行中の VR アプリなし");
+        LastActionText.Text = snap.LastActionMessage ?? string.Empty;
+
+        RefreshResolutionPixelAnnotations();
+
+        if (_trayIcon != null)
+        {
+            var tip = snap.SteamVr.Connected
+                ? T(
+                    $"GPU {snap.SmoothedGpuPercent:0}% | Res {snap.CurrentResolutionPercent}% | {snap.SteamVr.AppFps:0} FPS",
+                    $"GPU {snap.SmoothedGpuPercent:0}% | 分辨率 {snap.CurrentResolutionPercent}% | {snap.SteamVr.AppFps:0} FPS",
+                    $"GPU {snap.SmoothedGpuPercent:0}% | 解像度 {snap.CurrentResolutionPercent}% | {snap.SteamVr.AppFps:0} FPS")
+                : T(
+                    $"GPU {snap.SmoothedGpuPercent:0}% | Waiting for SteamVR",
+                    $"GPU {snap.SmoothedGpuPercent:0}% | 等待 SteamVR",
+                    $"GPU {snap.SmoothedGpuPercent:0}% | SteamVR 待機中");
+            _trayIcon.Text = tip.Length > 63 ? tip[..63] : tip;
+        }
     }
 
     private static string FormatClockAndPower(GpuMetrics gpu)

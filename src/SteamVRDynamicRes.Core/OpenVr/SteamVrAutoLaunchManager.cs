@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using SteamVRDynamicRes.Core.Localization;
 using Valve.VR;
 
 namespace SteamVRDynamicRes.Core.OpenVr;
@@ -132,7 +133,7 @@ public static class SteamVrAutoLaunchManager
         if (apps == null)
         {
             WriteManifestFile(manifestPath, exePath, startMinimized);
-            status = "SteamVR 未连接，清单已更新，连接后自动同步";
+            status = AppStrings.Tr("Will sync once SteamVR connects", "待连接 SteamVR 后自动同步", "SteamVR 接続後に自動同期");
             return false;
         }
 
@@ -178,7 +179,7 @@ public static class SteamVrAutoLaunchManager
                 var addErr = apps.AddApplicationManifest(manifestPath, false);
                 if (addErr != EVRApplicationError.None)
                 {
-                    status = $"注册 SteamVR 清单失败: {addErr}";
+                    status = AppStrings.Tr($"Manifest register failed: {addErr}", $"注册 SteamVR 清单失败: {addErr}", $"マニフェスト登録失敗: {addErr}");
                     return false;
                 }
 
@@ -209,7 +210,7 @@ public static class SteamVrAutoLaunchManager
 
             if (setErr != EVRApplicationError.None)
             {
-                status = $"设置跟随启动失败: {setErr}";
+                status = AppStrings.Tr($"Auto-launch failed: {setErr}", $"设置跟随启动失败: {setErr}", $"自動起動設定失敗: {setErr}");
                 return false;
             }
 
@@ -220,13 +221,19 @@ public static class SteamVrAutoLaunchManager
 
             resultingAutoLaunch = apps.GetApplicationAutoLaunch(ApplicationKey);
             status = staleManifests.Count > 0
-                ? $"已修复移动后的启动路径 ({(resultingAutoLaunch ? "已开启" : "未开启")})"
-                : (resultingAutoLaunch ? "已开启跟随 SteamVR 启动" : "已关闭跟随 SteamVR 启动");
+                ? AppStrings.Tr(
+                    resultingAutoLaunch ? "Path repaired (Enabled)" : "Path repaired (Disabled)",
+                    resultingAutoLaunch ? "已修复移动后的启动路径 (已开启)" : "已修复移动后的启动路径 (未开启)",
+                    resultingAutoLaunch ? "起動パスを自動修復 (有効)" : "起動パスを自動修復 (無効)")
+                : AppStrings.Tr(
+                    resultingAutoLaunch ? "Auto-launch enabled" : "Auto-launch disabled",
+                    resultingAutoLaunch ? "已开启跟随 SteamVR 启动" : "已关闭跟随 SteamVR 启动",
+                    resultingAutoLaunch ? "SteamVR 連動起動: 有効" : "SteamVR 連動起動: 無効");
             return true;
         }
         catch (Exception ex)
         {
-            status = $"SteamVR 自启动同步异常: {ex.Message}";
+            status = AppStrings.Tr($"Sync error: {ex.Message}", $"同步异常: {ex.Message}", $"同期エラー: {ex.Message}");
             return false;
         }
     }

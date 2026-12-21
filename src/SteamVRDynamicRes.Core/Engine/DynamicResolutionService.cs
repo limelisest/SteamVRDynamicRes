@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SteamVRDynamicRes.Core.Localization;
 using SteamVRDynamicRes.Core.Models;
 using SteamVRDynamicRes.Core.Monitoring;
 using SteamVRDynamicRes.Core.OpenVr;
@@ -123,7 +124,7 @@ public sealed class DynamicResolutionService : IDisposable
                     SteamVrAutoLaunchManager.GetCurrentManifestPath(),
                     SteamVrAutoLaunchManager.GetCurrentExecutablePath(),
                     startMin);
-                status = "待连接 SteamVR 后自动生效";
+                status = AppStrings.Tr("Will apply when SteamVR connects", "待连接 SteamVR 后自动生效", "SteamVR 接続後に反映");
                 AutoLaunchStateChanged?.Invoke(enabled, status);
                 return false;
             }
@@ -154,7 +155,7 @@ public sealed class DynamicResolutionService : IDisposable
             }
 
             _controller.NotifyManualOverride(clamped, _clock.Elapsed.TotalSeconds);
-            message = $"手动设为 {clamped}%";
+            message = AppStrings.Tr($"Manual {clamped}%", $"手动设为 {clamped}%", $"手動設定 {clamped}%");
             _lastActionMessage = message;
             EmitLog(message);
             return true;
@@ -167,7 +168,7 @@ public sealed class DynamicResolutionService : IDisposable
         {
             var ok = _vrClient.TryRestoreOriginalResolution(out message);
             _controller.Reset();
-            _lastActionMessage = ok ? "已还原原始分辨率" : message;
+            _lastActionMessage = ok ? AppStrings.Tr("Restored original", "已还原原始分辨率", "元の解像度に復元") : message;
             EmitLog(message);
             return ok;
         }

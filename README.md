@@ -40,21 +40,21 @@ When pairing a high-resolution headset (such as single-eye 4K) with a mid-range 
 
 ### Main Window (Simple Mode)
 <p align="center">
-  <img src="docs/images/preview-simple.png" width="760" alt="Main Window (Simple Mode)" />
+  <img src="docs/images/en/preview-simple.png" width="760" alt="Main Window (Simple Mode)" />
 </p>
 
 ### Advanced Mode &amp; Settings
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/images/preview-advanced.png" alt="Advanced Mode" />
+      <img src="docs/images/en/preview-advanced.png" alt="Advanced Mode" />
       <br />
       <sub><strong>Advanced Mode</strong> (timing &amp; step fine-tuning)</sub>
     </td>
     <td align="center" width="50%">
-      <img src="docs/images/preview-settings.png" alt="Settings Panel" />
+      <img src="docs/images/en/preview-settings.png" alt="Settings Panel" />
       <br />
-      <sub><strong>Settings Panel</strong> (GPU backend, SteamVR integration &amp; guards)</sub>
+      <sub><strong>Settings Panel</strong> (language, GPU backend, SteamVR integration &amp; guards)</sub>
     </td>
   </tr>
 </table>
@@ -204,7 +204,7 @@ Switch the top segmented tab to **`Advanced`** to reveal:
 
 ### 3. Settings (Bottom-Right Gear Button)
 
-#### Hardware &amp; Detection
+#### General &amp; Hardware
 <table>
   <thead>
     <tr>
@@ -213,6 +213,10 @@ Switch the top segmented tab to **`Advanced`** to reveal:
     </tr>
   </thead>
   <tbody>
+    <tr>
+      <td><strong>Language</strong></td>
+      <td><code>Auto (System)</code>, <code>English</code>, <code>简体中文</code>, or <code>日本語</code>; updates the entire UI and tray immediately without restart.</td>
+    </tr>
     <tr>
       <td><strong>Target GPU</strong></td>
       <td>Select which physical GPU to monitor (synced with the home dropdown, persisted by LUID).</td>

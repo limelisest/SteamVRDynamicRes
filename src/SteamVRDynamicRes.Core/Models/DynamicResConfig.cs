@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SteamVRDynamicRes.Core.Localization;
 using SteamVRDynamicRes.Core.Monitoring;
 
 namespace SteamVRDynamicRes.Core.Models;
@@ -6,6 +7,9 @@ namespace SteamVRDynamicRes.Core.Models;
 public sealed class DynamicResConfig
 {
     public bool Enabled { get; set; } = true;
+
+    /// <summary>界面语言：Auto / En / ZhCn / Ja</summary>
+    public AppLanguage Language { get; set; } = AppLanguage.Auto;
 
     /// <summary>界面模式：false = 简化模式，true = 高级模式</summary>
     public bool IsAdvancedMode { get; set; } = false;

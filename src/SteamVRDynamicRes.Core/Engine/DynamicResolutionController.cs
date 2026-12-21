@@ -1,3 +1,4 @@
+using SteamVRDynamicRes.Core.Localization;
 using SteamVRDynamicRes.Core.Models;
 
 namespace SteamVRDynamicRes.Core.Engine;
@@ -91,13 +92,13 @@ public sealed class DynamicResolutionController
             _lowLoadSinceSec = -1;
             ClearProbe();
             _state = ControllerState.Paused;
-            return new ControllerDecision(ControllerState.Paused, null, "已暂停", false, gpu.GpuUtilizationPercent, 0);
+            return new ControllerDecision(ControllerState.Paused, null, AppStrings.Tr("Paused", "已暂停", "一時停止"), false, gpu.GpuUtilizationPercent, 0);
         }
 
         if (!gpu.Available)
         {
             _state = ControllerState.Paused;
-            return new ControllerDecision(ControllerState.Paused, null, $"GPU 不可用: {gpu.GpuName}", false, 0, 0);
+            return new ControllerDecision(ControllerState.Paused, null, AppStrings.Tr($"GPU unavailable: {gpu.GpuName}", $"GPU 不可用: {gpu.GpuName}", $"GPU 利用不可: {gpu.GpuName}"), false, 0, 0);
         }
 
         if (config.OnlyWhenSceneAppRunning && !vr.HasSceneApp)
@@ -106,7 +107,7 @@ public sealed class DynamicResolutionController
             _lowLoadSinceSec = -1;
             ClearProbe();
             _state = ControllerState.WaitingForApp;
-            return new ControllerDecision(ControllerState.WaitingForApp, null, "等待游戏启动", false, gpu.GpuUtilizationPercent, 0);
+            return new ControllerDecision(ControllerState.WaitingForApp, null, AppStrings.Tr("Waiting for VR app", "等待游戏启动", "VR アプリ待機中"), false, gpu.GpuUtilizationPercent, 0);
         }
 
         if (!string.IsNullOrEmpty(config.TargetAppFilter) &&
@@ -119,7 +120,7 @@ public sealed class DynamicResolutionController
             return new ControllerDecision(
                 ControllerState.WaitingForApp,
                 null,
-                $"跳过非目标应用 ({vr.SceneAppKey})",
+                AppStrings.Tr($"Skipped ({vr.SceneAppKey})", $"跳过非目标应用 ({vr.SceneAppKey})", $"対象外 ({vr.SceneAppKey})"),
                 false,
                 gpu.GpuUtilizationPercent,
                 0);
@@ -141,7 +142,7 @@ public sealed class DynamicResolutionController
                 _lowLoadSinceSec = -1;
                 ClearProbe();
                 _rollbackGuardUntilSec = 0;
-                return new ControllerDecision(_state, null, "加载中", false, PushAndSmooth(nowSec, gpu.GpuUtilizationPercent, config.SampleWindowSeconds), 0);
+                return new ControllerDecision(_state, null, AppStrings.Tr("Loading", "加载中", "ロード中"), false, PushAndSmooth(nowSec, gpu.GpuUtilizationPercent, config.SampleWindowSeconds), 0);
             }
 
             if (_wasLoadingScene)
@@ -157,7 +158,7 @@ public sealed class DynamicResolutionController
                     return new ControllerDecision(
                         ControllerState.Cooldown,
                         resetRes,
-                        $"切图恢复 {resetRes}%",
+                        AppStrings.Tr($"Map loaded → {resetRes}%", $"切图恢复 {resetRes}%", $"ロード完了 → {resetRes}%"),
                         true,
                         gpu.GpuUtilizationPercent,
                         0);
@@ -183,7 +184,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.Cooldown,
                     null,
-                    $"冷却 {remain:0.0}s",
+                    AppStrings.Tr($"Cooldown {remain:0.0}s", $"冷却 {remain:0.0}s", $"待機 {remain:0.0}s"),
                     false,
                     smoothedGpu,
                     0);
@@ -197,12 +198,10 @@ public sealed class DynamicResolutionController
             {
                 if (HasMeaningfulProbeGain(config, vr, smoothedGpu))
                 {
-                    // Genuine gain! Lock in current point as the new baseline and continue if still needed.
                     BeginProbe(currentRes, vr);
                 }
                 else if (currentRes < _probeBaselineRes)
                 {
-                    // Overshoot proved no FPS/GPU-frametime gain -> roll back to sharper baseline!
                     var rollbackTarget = Math.Clamp(_probeBaselineRes, config.MinResolutionPercent, config.MaxResolutionPercent);
                     ClearProbe();
                     _highLoadSinceSec = -1;
@@ -212,7 +211,10 @@ public sealed class DynamicResolutionController
                     return new ControllerDecision(
                         ControllerState.CircuitBreakerTripped,
                         rollbackTarget,
-                        $"无帧数收益，回弹 {currentRes}% → {rollbackTarget}%",
+                        AppStrings.Tr(
+                            $"No FPS gain, rollback {currentRes}% → {rollbackTarget}%",
+                            $"无帧数收益，回弹 {currentRes}% → {rollbackTarget}%",
+                            $"FPS 改善なし、復帰 {currentRes}% → {rollbackTarget}%"),
                         true,
                         smoothedGpu,
                         0);
@@ -226,8 +228,7 @@ public sealed class DynamicResolutionController
             _state = _stateAfterCooldown;
         }
 
-        // Post-rollback short guard: prevents immediately repeating a useless downward probe,
-        // but releases automatically after 15s, or immediately if FPS drops noticeably or load relieves.
+        // Post-rollback short guard
         if (_state == ControllerState.CircuitBreakerTripped)
         {
             var timedOut = nowSec >= _rollbackGuardUntilSec;
@@ -240,8 +241,10 @@ public sealed class DynamicResolutionController
                 _rollbackGuardUntilSec = 0;
                 _highLoadSinceSec = -1;
                 var reason = fpsDegradedFurther
-                    ? "帧率继续下降，恢复探测"
-                    : (loadRelieved ? "负载缓解，恢复正常" : "冷却结束，恢复正常");
+                    ? AppStrings.Tr("FPS dropped, resuming probe", "帧率继续下降，恢复探测", "FPS 低下、再試行")
+                    : (loadRelieved
+                        ? AppStrings.Tr("Load relieved", "负载缓解，恢复正常", "負荷低下、通常復帰")
+                        : AppStrings.Tr("Guard expired", "冷却结束，恢复正常", "待機終了、通常復帰"));
                 return new ControllerDecision(ControllerState.Idle, null, reason, false, smoothedGpu, 0);
             }
 
@@ -249,13 +252,13 @@ public sealed class DynamicResolutionController
             return new ControllerDecision(
                 ControllerState.CircuitBreakerTripped,
                 null,
-                $"已回弹保画质 ({remain:0}s 后重探)",
+                AppStrings.Tr($"Rolled back (retry in {remain:0}s)", $"已回弹保画质 ({remain:0}s 后重探)", $"画質優先復帰 ({remain:0}s 後再試行)"),
                 false,
                 smoothedGpu,
                 0);
         }
 
-        // Active ScalingDown state: keep stepping down until GPU <= StopThreshold, FPS satisfied, or min cap.
+        // Active ScalingDown state
         if (_state == ControllerState.ScalingDown)
         {
             if (smoothedGpu <= config.ScaleDownStopGpuPercent)
@@ -266,7 +269,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.Idle,
                     null,
-                    $"GPU ≤ {config.ScaleDownStopGpuPercent:0}%，停止降档",
+                    AppStrings.Tr($"GPU ≤ {config.ScaleDownStopGpuPercent:0}%, stop", $"GPU ≤ {config.ScaleDownStopGpuPercent:0}%，停止降档", $"GPU ≤ {config.ScaleDownStopGpuPercent:0}%、停止"),
                     false,
                     smoothedGpu,
                     0);
@@ -280,7 +283,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.Idle,
                     null,
-                    $"达到 {config.TargetFps:0} FPS，停止降档",
+                    AppStrings.Tr($"Target {config.TargetFps:0} FPS met", $"达到 {config.TargetFps:0} FPS，停止降档", $"{config.TargetFps:0} FPS 達成、停止"),
                     false,
                     smoothedGpu,
                     0);
@@ -294,7 +297,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.Idle,
                     null,
-                    $"低频 ({gpu.GraphicsClockMhz} MHz)，跳过降档",
+                    AppStrings.Tr($"Low clock ({gpu.GraphicsClockMhz} MHz)", $"低频 ({gpu.GraphicsClockMhz} MHz)，跳过降档", $"低クロック ({gpu.GraphicsClockMhz} MHz)"),
                     false,
                     smoothedGpu,
                     0);
@@ -302,7 +305,6 @@ public sealed class DynamicResolutionController
 
             if (currentRes <= config.MinResolutionPercent)
             {
-                // Hit floor: if overshoot probe was active with zero gain, roll back right away!
                 if (config.EnableStallCircuitBreaker &&
                     _probeActive &&
                     _probeStepsTaken >= 1 &&
@@ -318,7 +320,10 @@ public sealed class DynamicResolutionController
                     return new ControllerDecision(
                         ControllerState.CircuitBreakerTripped,
                         rollbackTarget,
-                        $"探底无收益，回弹 {currentRes}% → {rollbackTarget}%",
+                        AppStrings.Tr(
+                            $"No gain at floor, rollback {currentRes}% → {rollbackTarget}%",
+                            $"探底无收益，回弹 {currentRes}% → {rollbackTarget}%",
+                            $"下限で改善なし、復帰 {currentRes}% → {rollbackTarget}%"),
                         true,
                         smoothedGpu,
                         0);
@@ -330,7 +335,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.Idle,
                     null,
-                    $"已达下限 {config.MinResolutionPercent}%",
+                    AppStrings.Tr($"At min {config.MinResolutionPercent}%", $"已达下限 {config.MinResolutionPercent}%", $"下限 {config.MinResolutionPercent}% 到達"),
                     false,
                     smoothedGpu,
                     0);
@@ -351,13 +356,13 @@ public sealed class DynamicResolutionController
             return new ControllerDecision(
                 ControllerState.ScalingDown,
                 nextRes,
-                $"降档 {currentRes}% → {nextRes}%",
+                AppStrings.Tr($"Scale down {currentRes}% → {nextRes}%", $"降档 {currentRes}% → {nextRes}%", $"低下 {currentRes}% → {nextRes}%"),
                 true,
                 smoothedGpu,
                 0);
         }
 
-        // Active ScalingUp state: restore clarity toward max resolution while headroom remains.
+        // Active ScalingUp state
         if (_state == ControllerState.ScalingUp)
         {
             if (smoothedGpu > config.ScaleUpStopGpuPercent ||
@@ -368,7 +373,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.Idle,
                     null,
-                    $"GPU > {config.ScaleUpStopGpuPercent:0}%，停止回升",
+                    AppStrings.Tr($"GPU > {config.ScaleUpStopGpuPercent:0}%, stop up", $"GPU > {config.ScaleUpStopGpuPercent:0}%，停止回升", $"GPU > {config.ScaleUpStopGpuPercent:0}%、復帰停止"),
                     false,
                     smoothedGpu,
                     0);
@@ -381,7 +386,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.Idle,
                     null,
-                    $"已达上限 {config.MaxResolutionPercent}%",
+                    AppStrings.Tr($"At max {config.MaxResolutionPercent}%", $"已达上限 {config.MaxResolutionPercent}%", $"上限 {config.MaxResolutionPercent}% 到達"),
                     false,
                     smoothedGpu,
                     0);
@@ -393,7 +398,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.ScalingUp,
                     null,
-                    $"回升等待 {remain:0.0}s",
+                    AppStrings.Tr($"Scale up in {remain:0.0}s", $"回升等待 {remain:0.0}s", $"復帰待機 {remain:0.0}s"),
                     false,
                     smoothedGpu,
                     0);
@@ -405,13 +410,13 @@ public sealed class DynamicResolutionController
             return new ControllerDecision(
                 ControllerState.ScalingUp,
                 nextRes,
-                $"回升 {currentRes}% → {nextRes}%",
+                AppStrings.Tr($"Scale up {currentRes}% → {nextRes}%", $"回升 {currentRes}% → {nextRes}%", $"復帰 {currentRes}% → {nextRes}%"),
                 true,
                 smoothedGpu,
                 0);
         }
 
-        // Idle state: monitor for sustained high load (>= Trigger) or headroom for scale-up.
+        // Idle state
         if (smoothedGpu >= config.ScaleDownTriggerGpuPercent &&
             !fpsSatisfied &&
             !lowClockGuarded &&
@@ -439,7 +444,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.ScalingDown,
                     nextRes,
-                    $"降档 {currentRes}% → {nextRes}%",
+                    AppStrings.Tr($"Scale down {currentRes}% → {nextRes}%", $"降档 {currentRes}% → {nextRes}%", $"低下 {currentRes}% → {nextRes}%"),
                     true,
                     smoothedGpu,
                     held);
@@ -448,7 +453,7 @@ public sealed class DynamicResolutionController
             return new ControllerDecision(
                 ControllerState.Idle,
                 null,
-                $"准备降档 {held:0.0}/{config.ScaleDownHoldSeconds:0.0}s",
+                AppStrings.Tr($"Holding {held:0.0}/{config.ScaleDownHoldSeconds:0.0}s", $"准备降档 {held:0.0}/{config.ScaleDownHoldSeconds:0.0}s", $"低下待機 {held:0.0}/{config.ScaleDownHoldSeconds:0.0}s"),
                 false,
                 smoothedGpu,
                 held);
@@ -456,8 +461,6 @@ public sealed class DynamicResolutionController
 
         _highLoadSinceSec = -1;
 
-        // Scale up when GPU is clearly idle (<= ScaleUpTrigger), OR when FPS already meets target
-        // and GPU still has clear headroom (<= ScaleUpStop - 3%) so extra GPU budget goes back into clarity.
         var hasScaleUpHeadroom =
             smoothedGpu <= config.ScaleUpTriggerGpuPercent ||
             (fpsSatisfied && smoothedGpu <= Math.Max(config.ScaleUpTriggerGpuPercent, config.ScaleUpStopGpuPercent - 3.0));
@@ -480,7 +483,7 @@ public sealed class DynamicResolutionController
                 return new ControllerDecision(
                     ControllerState.ScalingUp,
                     nextRes,
-                    $"回升 {currentRes}% → {nextRes}%",
+                    AppStrings.Tr($"Scale up {currentRes}% → {nextRes}%", $"回升 {currentRes}% → {nextRes}%", $"復帰 {currentRes}% → {nextRes}%"),
                     true,
                     smoothedGpu,
                     held);
@@ -489,7 +492,7 @@ public sealed class DynamicResolutionController
             return new ControllerDecision(
                 ControllerState.Idle,
                 null,
-                $"准备回升 {held:0.0}/{config.ScaleUpHoldSeconds:0.0}s",
+                AppStrings.Tr($"Scale up in {held:0.0}/{config.ScaleUpHoldSeconds:0.0}s", $"准备回升 {held:0.0}/{config.ScaleUpHoldSeconds:0.0}s", $"復帰待機 {held:0.0}/{config.ScaleUpHoldSeconds:0.0}s"),
                 false,
                 smoothedGpu,
                 held);
@@ -498,10 +501,10 @@ public sealed class DynamicResolutionController
         _lowLoadSinceSec = -1;
 
         var idleReason = lowClockGuarded && smoothedGpu >= config.ScaleDownTriggerGpuPercent
-            ? $"低频 ({gpu.GraphicsClockMhz} MHz)"
+            ? AppStrings.Tr($"Low clock ({gpu.GraphicsClockMhz} MHz)", $"低频 ({gpu.GraphicsClockMhz} MHz)", $"低クロック ({gpu.GraphicsClockMhz} MHz)")
             : fpsSatisfied && smoothedGpu >= config.ScaleDownTriggerGpuPercent
-                ? $"已达目标帧率 ({vr.AppFps:0} FPS)"
-                : "正常";
+                ? AppStrings.Tr($"Target FPS met ({vr.AppFps:0})", $"已达目标帧率 ({vr.AppFps:0} FPS)", $"目標 FPS 達成 ({vr.AppFps:0})")
+                : AppStrings.Tr("Normal", "正常", "通常");
 
         return new ControllerDecision(ControllerState.Idle, null, idleReason, false, smoothedGpu, 0);
     }

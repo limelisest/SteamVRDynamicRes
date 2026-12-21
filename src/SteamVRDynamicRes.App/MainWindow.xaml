@@ -4,10 +4,10 @@
         xmlns:controls="clr-namespace:SteamVRDynamicRes.App.Controls"
         Title="SteamVR DynamicRes"
         Icon="Assets/app.ico"
-        Width="790"
-        Height="516"
-        MinWidth="710"
-        MinHeight="465"
+        Width="800"
+        Height="520"
+        MinWidth="720"
+        MinHeight="468"
         Background="{StaticResource BgWindow}"
         WindowStartupLocation="CenterScreen"
         PreviewKeyDown="OnWindowPreviewKeyDown">
@@ -44,12 +44,12 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse x:Name="VrDot" Width="8" Height="8" Fill="#64748B" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="VrStatusText" Text="等待 SteamVR" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="StateText" Text="" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="VrStatusText" Text="Waiting for SteamVR" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StateText" Text="" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                             <CheckBox x:Name="EnabledCheck"
                                       Grid.Column="1"
-                                      Content="自动调节"
+                                      Content="Auto Scale"
                                       Style="{StaticResource ToggleSwitch}"
                                       IsChecked="True"
                                       Checked="OnConfigControlChanged"
@@ -59,7 +59,7 @@
                         <!-- 核心双指标 -->
                         <Grid Margin="0,0,0,10">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.18*"/>
+                                <ColumnDefinition Width="1.22*"/>
                                 <ColumnDefinition Width="10"/>
                                 <ColumnDefinition Width="1*"/>
                             </Grid.ColumnDefinitions>
@@ -72,7 +72,7 @@
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="当前分辨率" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                                        <TextBlock x:Name="CurrentResLabel" Grid.Column="0" Text="Resolution" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
                                         <TextBlock x:Name="ResBackupText" Grid.Column="1" Text="" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right"/>
                                     </Grid>
                                     <StackPanel Orientation="Horizontal" Margin="0,2,0,0" VerticalAlignment="Bottom">
@@ -94,7 +94,7 @@
                         <!-- 紧凑次级指标 + 首页直接选择显卡 -->
                         <Grid Margin="2,0,2,10">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="46"/>
+                                <ColumnDefinition Width="48"/>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
@@ -104,18 +104,18 @@
                                 <RowDefinition Height="34"/>
                             </Grid.RowDefinitions>
 
-                            <TextBlock Grid.Row="0" Grid.Column="0" Text="帧率" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="FpsRowLabel" Grid.Row="0" Grid.Column="0" Text="FPS" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                             <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock x:Name="FpsText" Text="--" FontFamily="Cascadia Mono, Consolas" FontSize="12.5" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="FrameTimeSubText" Text="" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <TextBlock x:Name="MonitorSourceBadge" Grid.Row="0" Grid.Column="2" Text="检测: 自动" FontSize="11.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="MonitorSourceBadge" Grid.Row="0" Grid.Column="2" Text="" FontSize="11.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
 
-                            <TextBlock Grid.Row="1" Grid.Column="0" Text="显存" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="VramRowLabel" Grid.Row="1" Grid.Column="0" Text="VRAM" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                             <TextBlock x:Name="VramText" Grid.Row="1" Grid.Column="1" Text="--" FontFamily="Cascadia Mono, Consolas" FontSize="12" VerticalAlignment="Center"/>
                             <TextBlock x:Name="PowerClockSubText" Grid.Row="1" Grid.Column="2" Text="" FontFamily="Cascadia Mono, Consolas" FontSize="11.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
 
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="显卡" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="GpuRowLabel" Grid.Row="2" Grid.Column="0" Text="GPU" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                             <ComboBox x:Name="HomeGpuCombo" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Height="28" FontSize="12" VerticalAlignment="Center" Margin="0,4,0,0" SelectionChanged="OnHomeGpuChanged"/>
                         </Grid>
 
@@ -126,10 +126,10 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock x:Name="AppText" Grid.Column="0" Text="无运行中的 VR 应用" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="AppText" Grid.Column="0" Text="No active VR app" FontSize="11.5" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0"/>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <Button Content="100%" Style="{StaticResource SubtleButton}" Margin="0,0,6,0" Click="OnSet100Click"/>
-                                    <Button Content="还原" Style="{StaticResource SubtleButton}" Click="OnRestoreOriginalClick"/>
+                                    <Button x:Name="RestoreButton" Content="Restore" Style="{StaticResource SubtleButton}" Click="OnRestoreOriginalClick"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -157,7 +157,7 @@
                                 <Ellipse Width="7" Height="7" Fill="{StaticResource AccentBlue}" Margin="0,0,5,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="GPU" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,12,0"/>
                                 <Ellipse Width="7" Height="7" Fill="{StaticResource AccentAmber}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="分辨率" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                                <TextBlock x:Name="ChartResLegendText" Text="Res" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
                             </StackPanel>
                             <TextBlock x:Name="LastActionText" Grid.Column="1" Text="" FontSize="11.5" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
                         </Grid>
@@ -188,36 +188,36 @@
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="0" Background="#12141A" BorderBrush="#262B36" BorderThickness="1" CornerRadius="7" Padding="2">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="SimpleModeTab" Content="简化" GroupName="UiMode" Style="{StaticResource SegmentTab}" IsChecked="True" Checked="OnModeTabChanged"/>
-                                <RadioButton x:Name="AdvancedModeTab" Content="高级" GroupName="UiMode" Style="{StaticResource SegmentTab}" Checked="OnModeTabChanged"/>
+                                <RadioButton x:Name="SimpleModeTab" Content="Simple" GroupName="UiMode" Style="{StaticResource SegmentTab}" IsChecked="True" Checked="OnModeTabChanged"/>
+                                <RadioButton x:Name="AdvancedModeTab" Content="Advanced" GroupName="UiMode" Style="{StaticResource SegmentTab}" Checked="OnModeTabChanged"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Grid.Column="1" Text="拖动调值 · 点击输入" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="ScrubHintText" Grid.Column="1" Text="Drag · Click" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
 
                     <!-- 中部参数滚动区 -->
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
                         <StackPanel>
                             <!-- 核心参数（简化 & 高级模式均显示） -->
-                            <controls:ScrubNumberBox x:Name="TargetFpsBox" Label="目标帧率" Minimum="0" Maximum="144" Step="1" Suffix=" FPS" Margin="0,0,0,7"/>
-                            <controls:ScrubNumberBox x:Name="TriggerDownBox" Label="降档阈值" Minimum="50" Maximum="100" Step="1" Suffix="%" Margin="0,0,0,7"/>
-                            <controls:ScrubNumberBox x:Name="StopDownBox" Label="停降阈值" Minimum="30" Maximum="99" Step="1" Suffix="%" Margin="0,0,0,7"/>
-                            <controls:ScrubNumberBox x:Name="TriggerUpBox" Label="回升阈值" Minimum="10" Maximum="95" Step="1" Suffix="%" Margin="0,0,0,7"/>
-                            <controls:ScrubNumberBox x:Name="MinResBox" Label="最低分辨率" Minimum="20" Maximum="200" Step="1" Suffix="%" Margin="0,0,0,7"/>
-                            <controls:ScrubNumberBox x:Name="MaxResBox" Label="最高分辨率" Minimum="20" Maximum="300" Step="1" Suffix="%" Margin="0,0,0,7"/>
+                            <controls:ScrubNumberBox x:Name="TargetFpsBox" Label="Target FPS" Minimum="0" Maximum="144" Step="1" Suffix=" FPS" Margin="0,0,0,7"/>
+                            <controls:ScrubNumberBox x:Name="TriggerDownBox" Label="Scale-Down Trigger" Minimum="50" Maximum="100" Step="1" Suffix="%" Margin="0,0,0,7"/>
+                            <controls:ScrubNumberBox x:Name="StopDownBox" Label="Scale-Down Stop" Minimum="30" Maximum="99" Step="1" Suffix="%" Margin="0,0,0,7"/>
+                            <controls:ScrubNumberBox x:Name="TriggerUpBox" Label="Scale-Up Trigger" Minimum="10" Maximum="95" Step="1" Suffix="%" Margin="0,0,0,7"/>
+                            <controls:ScrubNumberBox x:Name="MinResBox" Label="Min Resolution" Minimum="20" Maximum="200" Step="1" Suffix="%" Margin="0,0,0,7"/>
+                            <controls:ScrubNumberBox x:Name="MaxResBox" Label="Max Resolution" Minimum="20" Maximum="300" Step="1" Suffix="%" Margin="0,0,0,7"/>
 
                             <!-- 高级模式专属参数区 -->
                             <StackPanel x:Name="AdvancedParamsPanel" Visibility="Collapsed">
-                                <TextBlock Text="节奏与步长" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="2,8,0,7"/>
-                                <controls:ScrubNumberBox x:Name="StopUpBox" Label="停升阈值" Minimum="25" Maximum="95" Step="1" Suffix="%" Margin="0,0,0,7"/>
-                                <controls:ScrubNumberBox x:Name="DownHoldBox" Label="降档等待" Minimum="0.5" Maximum="30" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,7"/>
-                                <controls:ScrubNumberBox x:Name="UpHoldBox" Label="回升等待" Minimum="1" Maximum="60" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,7"/>
-                                <controls:ScrubNumberBox x:Name="HeavyStepBox" Label="重载步长" Minimum="1" Maximum="30" Step="1" Suffix="%" Margin="0,0,0,7"/>
-                                <controls:ScrubNumberBox x:Name="LightStepBox" Label="轻载步长" Minimum="1" Maximum="30" Step="1" Suffix="%" Margin="0,0,0,7"/>
-                                <controls:ScrubNumberBox x:Name="UpStepBox" Label="回升步长" Minimum="1" Maximum="25" Step="1" Suffix="%" Margin="0,0,0,7"/>
-                                <controls:ScrubNumberBox x:Name="CooldownBox" Label="切换冷却" Minimum="0.5" Maximum="15" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,7"/>
-                                <controls:ScrubNumberBox x:Name="UpIntervalBox" Label="回升间隔" Minimum="1" Maximum="30" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,7"/>
-                                <controls:ScrubNumberBox x:Name="SampleWindowBox" Label="平滑窗口" Minimum="0.5" Maximum="10" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,4"/>
+                                <TextBlock x:Name="AdvancedSectionHeader" Text="Pacing &amp; Steps" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="2,8,0,7"/>
+                                <controls:ScrubNumberBox x:Name="StopUpBox" Label="Scale-Up Stop" Minimum="25" Maximum="95" Step="1" Suffix="%" Margin="0,0,0,7"/>
+                                <controls:ScrubNumberBox x:Name="DownHoldBox" Label="Down Hold" Minimum="0.5" Maximum="30" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,7"/>
+                                <controls:ScrubNumberBox x:Name="UpHoldBox" Label="Up Hold" Minimum="1" Maximum="60" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,7"/>
+                                <controls:ScrubNumberBox x:Name="HeavyStepBox" Label="Heavy Step Down" Minimum="1" Maximum="30" Step="1" Suffix="%" Margin="0,0,0,7"/>
+                                <controls:ScrubNumberBox x:Name="LightStepBox" Label="Light Step Down" Minimum="1" Maximum="30" Step="1" Suffix="%" Margin="0,0,0,7"/>
+                                <controls:ScrubNumberBox x:Name="UpStepBox" Label="Step Up" Minimum="1" Maximum="25" Step="1" Suffix="%" Margin="0,0,0,7"/>
+                                <controls:ScrubNumberBox x:Name="CooldownBox" Label="Cooldown" Minimum="0.5" Maximum="15" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,7"/>
+                                <controls:ScrubNumberBox x:Name="UpIntervalBox" Label="Up Interval" Minimum="1" Maximum="30" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,7"/>
+                                <controls:ScrubNumberBox x:Name="SampleWindowBox" Label="Sample Window" Minimum="0.5" Maximum="10" Step="0.5" Decimals="1" Suffix=" s" Margin="0,0,0,4"/>
                             </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
@@ -225,17 +225,17 @@
                     <!-- 底行（右下角）：托盘 & 设置按钮 -->
                     <Border Grid.Row="2" BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="0,9,0,0" Margin="0,8,0,0">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button Style="{StaticResource GhostIconButton}" Margin="0,0,4,0" Click="OnHideToTrayClick" ToolTip="隐藏到系统托盘">
+                            <Button x:Name="TrayButton" Style="{StaticResource GhostIconButton}" Margin="0,0,4,0" Click="OnHideToTrayClick">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="M 2 9 L 10 9 M 6 2 L 6 7 M 3.5 5 L 6 7.5 L 8.5 5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3" Width="12" Height="11" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="托盘" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" FontSize="12"/>
+                                    <TextBlock x:Name="TrayButtonText" Text="Tray" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" FontSize="12"/>
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource SubtleButton}" Click="OnOpenSettingsClick">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="M 6 3.5 A 2.5 2.5 0 1 0 6 8.5 A 2.5 2.5 0 1 0 6 3.5 M 6 0.8 L 6 2.2 M 6 9.8 L 6 11.2 M 0.8 6 L 2.2 6 M 9.8 6 L 11.2 6 M 2.3 2.3 L 3.3 3.3 M 8.7 8.7 L 9.7 9.7 M 9.7 2.3 L 8.7 3.3 M 3.3 8.7 L 2.3 9.7"
                                           Stroke="#DCE2EE" StrokeThickness="1.2" Width="12" Height="12" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="设置" Foreground="#DCE2EE" FontSize="12"/>
+                                    <TextBlock x:Name="SettingsButtonText" Text="Settings" Foreground="#DCE2EE" FontSize="12"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
@@ -246,8 +246,8 @@
 
         <!-- 设置 / 说明 遮罩弹窗 -->
         <Grid x:Name="SettingsOverlay" Visibility="Collapsed" Background="#AA0B0D12" MouseLeftButtonDown="OnOverlayBackdropClick">
-            <Border Width="490"
-                    MaxHeight="462"
+            <Border Width="510"
+                    MaxHeight="470"
                     Background="#181C24"
                     BorderBrush="#32394A"
                     BorderThickness="1"
@@ -271,8 +271,8 @@
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="0" Background="#11141B" BorderBrush="#262C38" BorderThickness="1" CornerRadius="7" Padding="2">
                             <StackPanel Orientation="Horizontal">
-                                <RadioButton x:Name="SettingsGeneralTab" Content="设置" GroupName="SettingsTab" Style="{StaticResource SegmentTab}" IsChecked="True" Checked="OnSettingsTabChanged"/>
-                                <RadioButton x:Name="SettingsAboutTab" Content="说明" GroupName="SettingsTab" Style="{StaticResource SegmentTab}" Checked="OnSettingsTabChanged"/>
+                                <RadioButton x:Name="SettingsGeneralTab" Content="Settings" GroupName="SettingsTab" Style="{StaticResource SegmentTab}" IsChecked="True" Checked="OnSettingsTabChanged"/>
+                                <RadioButton x:Name="SettingsAboutTab" Content="About" GroupName="SettingsTab" Style="{StaticResource SegmentTab}" Checked="OnSettingsTabChanged"/>
                             </StackPanel>
                         </Border>
                         <Button Grid.Column="2" Content="✕" Style="{StaticResource GhostIconButton}" Padding="8,4" FontSize="13" Click="OnCloseSettingsClick"/>
@@ -281,37 +281,52 @@
                     <!-- 设置页内容 -->
                     <ScrollViewer x:Name="SettingsGeneralView" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
                         <StackPanel>
-                            <TextBlock Text="硬件与检测" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,7"/>
+                            <TextBlock x:Name="SettingsGeneralSectionLabel" Text="General &amp; Hardware" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,7"/>
+
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="86"/>
+                                    <ColumnDefinition Width="106"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="目标显卡" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LanguageLabel" Grid.Column="0" Text="Language" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="LanguageCombo" Grid.Column="1" SelectionChanged="OnLanguageChanged">
+                                    <ComboBoxItem x:Name="LangAutoItem" Content="Auto (System)" Tag="Auto"/>
+                                    <ComboBoxItem Content="English" Tag="En"/>
+                                    <ComboBoxItem Content="简体中文" Tag="ZhCn"/>
+                                    <ComboBoxItem Content="日本語" Tag="Ja"/>
+                                </ComboBox>
+                            </Grid>
+
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="106"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="SettingsGpuLabel" Grid.Column="0" Text="Target GPU" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                                 <ComboBox x:Name="SettingsGpuCombo" Grid.Column="1" SelectionChanged="OnSettingsGpuChanged"/>
                             </Grid>
 
                             <Grid Margin="0,0,0,8">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="86"/>
+                                    <ColumnDefinition Width="106"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="检测方式" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="SettingsMonitorModeLabel" Grid.Column="0" Text="Detection" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                                 <ComboBox x:Name="MonitorModeCombo" Grid.Column="1" SelectionChanged="OnMonitorModeChanged">
-                                    <ComboBoxItem Content="自动 (按显卡选 NVML / ADLX / 通用)" Tag="Auto"/>
-                                    <ComboBoxItem Content="NVIDIA (NVML)" Tag="Nvml"/>
-                                    <ComboBoxItem Content="AMD (ADLX)" Tag="AmdAdlx"/>
-                                    <ComboBoxItem Content="通用 (Windows PDH)" Tag="WindowsGeneric"/>
+                                    <ComboBoxItem x:Name="ModeAutoItem" Content="Auto (NVML / ADLX / Generic)" Tag="Auto"/>
+                                    <ComboBoxItem x:Name="ModeNvmlItem" Content="NVIDIA (NVML)" Tag="Nvml"/>
+                                    <ComboBoxItem x:Name="ModeAdlxItem" Content="AMD (ADLX)" Tag="AmdAdlx"/>
+                                    <ComboBoxItem x:Name="ModeGenericItem" Content="Universal (Windows PDH)" Tag="WindowsGeneric"/>
                                 </ComboBox>
                             </Grid>
 
                             <Grid Margin="0,0,0,12">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="86"/>
+                                    <ColumnDefinition Width="106"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="应用过滤" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
-                                <TextBox x:Name="AppFilterBox" Grid.Column="1" ToolTip="留空对所有 VR 游戏生效；例如填 438100 仅对 VRChat 生效" LostFocus="OnAppFilterCommit" KeyDown="OnAppFilterKeyDown"/>
+                                <TextBlock x:Name="SettingsAppFilterLabel" Grid.Column="0" Text="App Filter" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <TextBox x:Name="AppFilterBox" Grid.Column="1" LostFocus="OnAppFilterCommit" KeyDown="OnAppFilterKeyDown"/>
                             </Grid>
 
                             <!-- SteamVR 联动 -->
@@ -322,28 +337,28 @@
                                             <ColumnDefinition Width="Auto"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="SteamVR 联动" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
-                                        <TextBlock x:Name="AutoLaunchHintText" Grid.Column="1" Text="移动目录后自动更新路径" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right"/>
+                                        <TextBlock x:Name="SettingsSteamVrSectionLabel" Grid.Column="0" Text="SteamVR Integration" FontSize="11.5" Foreground="{StaticResource TextMuted}"/>
+                                        <TextBlock x:Name="AutoLaunchHintText" Grid.Column="1" Text="" FontSize="11" Foreground="{StaticResource TextMuted}" HorizontalAlignment="Right"/>
                                     </Grid>
-                                    <CheckBox x:Name="SteamVrAutoLaunchCheck" Content="跟随 SteamVR 自动启动" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnSteamVrAutoLaunchChanged" Unchecked="OnSteamVrAutoLaunchChanged"/>
-                                    <CheckBox x:Name="StartMinimizedCheck" Content="随 SteamVR 启动时隐藏到托盘" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
-                                    <CheckBox x:Name="ExitWithSteamVrCheck" Content="跟随 SteamVR 退出自动关闭" Style="{StaticResource ToggleSwitch}" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
+                                    <CheckBox x:Name="SteamVrAutoLaunchCheck" Content="Auto-launch with SteamVR" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnSteamVrAutoLaunchChanged" Unchecked="OnSteamVrAutoLaunchChanged"/>
+                                    <CheckBox x:Name="StartMinimizedCheck" Content="Start minimized to tray" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
+                                    <CheckBox x:Name="ExitWithSteamVrCheck" Content="Exit when SteamVR closes" Style="{StaticResource ToggleSwitch}" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
                                 </StackPanel>
                             </Border>
 
                             <!-- 调节行为与保护 -->
                             <Border BorderBrush="{StaticResource BorderSubtle}" BorderThickness="0,1,0,0" Padding="0,10,0,12">
                                 <StackPanel>
-                                    <TextBlock Text="调节与保护" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
-                                    <CheckBox x:Name="LowClockGuardCheck" Content="防低频误降 (NVML)" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
-                                    <CheckBox x:Name="CircuitBreakerCheck" Content="无帧数收益自动回弹画质" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
-                                    <CheckBox x:Name="LoadingResetCheck" Content="切图后恢复最高分辨率" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
-                                    <CheckBox x:Name="OnlyWhenAppRunningCheck" Content="仅在游戏运行时生效" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
-                                    <CheckBox x:Name="RestoreOnExitCheck" Content="退出时还原 SteamVR 原分辨率" Style="{StaticResource ToggleSwitch}" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
+                                    <TextBlock x:Name="SettingsProtectionSectionLabel" Text="Scaling &amp; Protection" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,0,0,6"/>
+                                    <CheckBox x:Name="LowClockGuardCheck" Content="Low-clock guard (NVML)" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
+                                    <CheckBox x:Name="CircuitBreakerCheck" Content="Rollback on no FPS gain" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
+                                    <CheckBox x:Name="LoadingResetCheck" Content="Reset max resolution on map load" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
+                                    <CheckBox x:Name="OnlyWhenAppRunningCheck" Content="Active only in VR apps" Style="{StaticResource ToggleSwitch}" Margin="0,0,0,8" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
+                                    <CheckBox x:Name="RestoreOnExitCheck" Content="Restore original resolution on exit" Style="{StaticResource ToggleSwitch}" Checked="OnConfigControlChanged" Unchecked="OnConfigControlChanged"/>
                                 </StackPanel>
                             </Border>
 
-                            <Button Content="恢复默认参数" Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" Click="OnResetDefaultsClick"/>
+                            <Button x:Name="ResetDefaultsButton" Content="Reset Defaults" Style="{StaticResource SubtleButton}" HorizontalAlignment="Left" Click="OnResetDefaultsClick"/>
                         </StackPanel>
                     </ScrollViewer>
 
@@ -356,14 +371,14 @@
                                     <TextBlock x:Name="AboutTitleText" Text="SteamVR DynamicRes" FontSize="16" FontWeight="SemiBold"/>
                                     <TextBlock x:Name="AboutVersionText" Text="v0.3.1" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource AccentBlue}" Margin="8,0,0,1" VerticalAlignment="Bottom"/>
                                 </StackPanel>
-                                <TextBlock Text="按显卡 3D 占用动态调节 SteamVR 分辨率" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="AboutSubtitleText" Text="" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                             </StackPanel>
                         </StackPanel>
 
                         <Border Background="#13161D" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,12">
                             <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="78"/>
+                                    <ColumnDefinition Width="96"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <Grid.RowDefinitions>
@@ -373,7 +388,7 @@
                                     <RowDefinition Height="26"/>
                                 </Grid.RowDefinitions>
 
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="作者" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="AboutAuthorLabel" Grid.Row="0" Grid.Column="0" Text="Author" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="AboutAuthorText" Grid.Row="0" Grid.Column="1" Text="limelisest" VerticalAlignment="Center"/>
 
                                 <TextBlock Grid.Row="1" Grid.Column="0" Text="GitHub" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
@@ -383,20 +398,20 @@
                                     </Hyperlink>
                                 </TextBlock>
 
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="编译时间" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="AboutBuildTimeLabel" Grid.Row="2" Grid.Column="0" Text="Build Time" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="AboutBuildTimeText" Grid.Row="2" Grid.Column="1" FontFamily="Cascadia Mono, Consolas" FontSize="12" Text="--" VerticalAlignment="Center"/>
 
-                                <TextBlock Grid.Row="3" Grid.Column="0" Text="显卡支持" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Row="3" Grid.Column="1" Text="NVIDIA NVML · AMD ADLX · Windows PDH 通用" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="AboutGpuSupportLabel" Grid.Row="3" Grid.Column="0" Text="GPU Support" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="AboutGpuSupportText" Grid.Row="3" Grid.Column="1" Text="NVIDIA NVML · AMD ADLX · Windows PDH" FontSize="12" Foreground="{StaticResource TextMuted}" VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
 
                         <Border Background="#13161D" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="12,10">
                             <StackPanel>
-                                <TextBlock Text="使用说明" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                                <TextBlock Text="• 超过降档阈值持续下调分辨率，降至停降阈值或达到目标帧率即停；空闲后缓慢回升。" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,5"/>
-                                <TextBlock Text="• 数值条支持按住左右拖动（Shift 微调），直接点击即可输入数字。" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,5"/>
-                                <TextBlock Text="• 跟随 SteamVR 启动采用动态清单同步，移动程序目录后会自动修正启动路径。" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12"/>
+                                <TextBlock x:Name="AboutGuideHeader" Text="Guide" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="AboutGuideLine1" Text="" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,5"/>
+                                <TextBlock x:Name="AboutGuideLine2" Text="" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12" Margin="0,0,0,5"/>
+                                <TextBlock x:Name="AboutGuideLine3" Text="" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" FontSize="12"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
