@@ -54,6 +54,7 @@ public sealed class DynamicResolutionService : IDisposable
 
         _vrClient = vrClient ?? new OpenVrClient();
         _vrClient.Connected += OnSteamVrConnected;
+        _vrClient.SteamVrQuitPending += OnSteamVrQuitPending;
         _vrClient.SteamVrQuitRequested += OnSteamVrQuitRequested;
     }
 
@@ -192,6 +193,14 @@ public sealed class DynamicResolutionService : IDisposable
         }
     }
 
+    private void OnSteamVrQuitPending()
+    {
+        if (_config.RestoreOriginalOnExit && _vrClient.IsConnected)
+        {
+            _vrClient.TryRestoreOriginalResolution(out _);
+        }
+    }
+
     private void OnSteamVrQuitRequested()
     {
         if (_config.ExitWithSteamVr)
@@ -273,6 +282,7 @@ public sealed class DynamicResolutionService : IDisposable
         _disposed = true;
 
         _vrClient.Connected -= OnSteamVrConnected;
+        _vrClient.SteamVrQuitPending -= OnSteamVrQuitPending;
         _vrClient.SteamVrQuitRequested -= OnSteamVrQuitRequested;
 
         try

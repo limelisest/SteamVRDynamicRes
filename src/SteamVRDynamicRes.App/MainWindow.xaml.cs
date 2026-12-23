@@ -65,6 +65,7 @@ public partial class MainWindow : Window
         _service.TelemetryUpdated += OnTelemetryUpdated;
         _service.AutoLaunchStateChanged += OnAutoLaunchStateChanged;
         _service.ExitRequested += OnServiceExitRequested;
+        App.WakeWindowRequested += OnWakeWindowRequested;
 
         _service.Start();
         Loaded += OnWindowLoaded;
@@ -429,6 +430,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
+        App.WakeWindowRequested -= OnWakeWindowRequested;
         _service.TelemetryUpdated -= OnTelemetryUpdated;
         _service.AutoLaunchStateChanged -= OnAutoLaunchStateChanged;
         _service.ExitRequested -= OnServiceExitRequested;
@@ -442,6 +444,17 @@ public partial class MainWindow : Window
         }
 
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        System.Windows.Application.Current?.Shutdown();
+    }
+
+    private void OnWakeWindowRequested()
+    {
+        Dispatcher.BeginInvoke(RestoreFromTray);
     }
 
     private void PopulateForm(DynamicResConfig cfg)
@@ -591,7 +604,7 @@ public partial class MainWindow : Window
 
         cfg.TargetAppFilter = AppFilterBox.Text?.Trim() ?? string.Empty;
         cfg.StartMinimizedWithSteamVr = StartMinimizedCheck.IsChecked ?? true;
-        cfg.ExitWithSteamVr = ExitWithSteamVrCheck.IsChecked ?? false;
+        cfg.ExitWithSteamVr = ExitWithSteamVrCheck.IsChecked ?? true;
         cfg.EnableLowClockGuard = LowClockGuardCheck.IsChecked ?? true;
         cfg.EnableStallCircuitBreaker = CircuitBreakerCheck.IsChecked ?? true;
         cfg.EnableSceneLoadingReset = LoadingResetCheck.IsChecked ?? true;
@@ -640,6 +653,14 @@ public partial class MainWindow : Window
     {
         if (_loadingUi || _syncingAutoLaunchUi || _service == null) return;
         var desired = SteamVrAutoLaunchCheck.IsChecked ?? false;
+
+        // When enabling auto-launch with SteamVR, automatically ensure "Exit when SteamVR closes"
+        // is enabled so the app never stays lingering in tray and blocks SteamVR's next launch.
+        if (desired && !(ExitWithSteamVrCheck.IsChecked ?? false))
+        {
+            ExitWithSteamVrCheck.IsChecked = true;
+        }
+
         _hasCustomAutoLaunchHint = true;
         AutoLaunchHintText.Text = AppStrings.Tr("Syncing SteamVR...", "正在同步 SteamVR...", "SteamVR 同期中...");
         _ = Task.Run(() => _service.TrySetSteamVrAutoLaunch(desired, out _));

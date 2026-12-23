@@ -371,6 +371,59 @@ RunTest("SteamVrAutoLaunchManager generates valid movable vrmanifest JSON", () =
     }
 });
 
+// 15. SteamVR 退出时先还原原始分辨率再触发应用自动关闭（且 ExitWithSteamVr 默认开启）
+RunTest("SteamVR quit restores original resolution before triggering automatic app exit", () =>
+{
+    var cfg = new DynamicResConfig();
+    Assert(cfg.ExitWithSteamVr, "ExitWithSteamVr must default to true");
+
+    var events = new List<string>();
+    using var fakeGpu = new FakeGpuMonitor();
+    using var fakeVr = new FakeSteamVrClient(() => events.Add("restore"));
+    using var svc = new DynamicResolutionService(cfg, fakeGpu, fakeVr);
+    svc.ExitRequested += () => events.Add("exit");
+
+    fakeVr.SimulateSteamVrQuit();
+
+    Assert(events.Count == 2 && events[0] == "restore" && events[1] == "exit",
+        $"Expected [restore, exit], got [{string.Join(", ", events)}]");
+});
+
 Console.WriteLine();
 Console.WriteLine($"Summary: {passed} passed, {failed} failed.");
 return failed == 0 ? 0 : 1;
+
+sealed class FakeGpuMonitor : IGpuMonitor
+{
+    public GpuMetrics Sample(int gpuIndex = 0) => GpuMetrics.Unavailable("fake");
+    public void Dispose() { }
+}
+
+sealed class FakeSteamVrClient(Action onRestore) : ISteamVrClient
+{
+    public bool IsConnected { get; private set; } = true;
+    public int? OriginalResolutionPercent => 100;
+
+    public event Action? Connected;
+    public event Action? SteamVrQuitPending;
+    public event Action? SteamVrQuitRequested;
+
+    public void SimulateSteamVrQuit()
+    {
+        SteamVrQuitPending?.Invoke();
+        IsConnected = false;
+        SteamVrQuitRequested?.Invoke();
+    }
+
+    public SteamVrFrameSnapshot Poll() => SteamVrFrameSnapshot.Disconnected();
+    public bool TrySetResolutionPercent(int percent, out string error) { error = ""; return true; }
+    public bool TryRestoreOriginalResolution(out string statusMessage) { onRestore(); statusMessage = "ok"; return true; }
+    public bool TryGetAutoLaunch(out bool enabled) { enabled = false; return true; }
+    public bool TrySyncAutoLaunch(bool? desiredAutoLaunch, bool startMinimized, out bool resultingAutoLaunch, out string status)
+    {
+        resultingAutoLaunch = desiredAutoLaunch ?? false;
+        status = "ok";
+        return true;
+    }
+    public void Dispose() { _ = Connected; }
+}

@@ -8,6 +8,7 @@ public interface ISteamVrClient : IDisposable
     int? OriginalResolutionPercent { get; }
 
     event Action? Connected;
+    event Action? SteamVrQuitPending;
     event Action? SteamVrQuitRequested;
 
     SteamVrFrameSnapshot Poll();

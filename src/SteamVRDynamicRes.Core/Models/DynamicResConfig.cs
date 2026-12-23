@@ -89,8 +89,8 @@ public sealed class DynamicResConfig
     /// <summary>随 SteamVR 启动时自动隐藏到系统托盘</summary>
     public bool StartMinimizedWithSteamVr { get; set; } = true;
 
-    /// <summary>SteamVR 退出时自动关闭本工具</summary>
-    public bool ExitWithSteamVr { get; set; } = false;
+    /// <summary>SteamVR 退出时自动关闭本工具（默认开启，避免残留进程影响下次随 SteamVR 启动）</summary>
+    public bool ExitWithSteamVr { get; set; } = true;
 
     public DynamicResConfig Clone() => (DynamicResConfig)MemberwiseClone();
 

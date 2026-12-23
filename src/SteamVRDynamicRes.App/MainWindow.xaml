@@ -369,7 +369,7 @@
                             <StackPanel VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
                                     <TextBlock x:Name="AboutTitleText" Text="SteamVR DynamicRes" FontSize="16" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="AboutVersionText" Text="v0.3.2" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource AccentBlue}" Margin="8,0,0,1" VerticalAlignment="Bottom"/>
+                                    <TextBlock x:Name="AboutVersionText" Text="v0.3.3" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource AccentBlue}" Margin="8,0,0,1" VerticalAlignment="Bottom"/>
                                 </StackPanel>
                                 <TextBlock x:Name="AboutSubtitleText" Text="" FontSize="11.5" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0"/>
                             </StackPanel>

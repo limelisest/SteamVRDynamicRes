@@ -18,6 +18,7 @@ public sealed class OpenVrClient : ISteamVrClient
     private bool _connected;
     private bool _disposed;
     private double _lastConnectAttemptSec = -10.0;
+    private double _lastVrServerCheckSec;
     private uint _lastFrameIndex;
     private double _lastFrameAdvanceSec;
     private uint _lastNumLoading;
@@ -33,6 +34,7 @@ public sealed class OpenVrClient : ISteamVrClient
     public bool IsConnected => _connected;
 
     public event Action? Connected;
+    public event Action? SteamVrQuitPending;
     public event Action? SteamVrQuitRequested;
 
     public int? OriginalResolutionPercent =>
@@ -69,6 +71,7 @@ public sealed class OpenVrClient : ISteamVrClient
         if (vrSystem == null || compositor == null || settings == null)
         {
             Disconnect();
+            SteamVrQuitRequested?.Invoke();
             return SteamVrFrameSnapshot.Disconnected("SteamVR 接口失效，等待重连...");
         }
 
@@ -79,6 +82,16 @@ public sealed class OpenVrClient : ISteamVrClient
         {
             if (evt.eventType == (uint)EVREventType.VREvent_Quit)
             {
+                // Allow caller to restore original supersampleScale while OpenVR settings are still alive.
+                try
+                {
+                    SteamVrQuitPending?.Invoke();
+                }
+                catch
+                {
+                    // Never block SteamVR quit acknowledgement.
+                }
+
                 try
                 {
                     vrSystem.AcknowledgeQuit_Exiting();
@@ -91,6 +104,20 @@ public sealed class OpenVrClient : ISteamVrClient
                 Disconnect();
                 SteamVrQuitRequested?.Invoke();
                 return SteamVrFrameSnapshot.Disconnected("SteamVR 正在退出");
+            }
+        }
+
+        // Fallback watchdog: if vrserver vanished abruptly without delivering VREvent_Quit,
+        // detect it within 1.5s so background app never lingers as a zombie blocking next SteamVR auto-launch.
+        var pollNowSec = _clock.Elapsed.TotalSeconds;
+        if (pollNowSec - _lastVrServerCheckSec >= 1.5)
+        {
+            _lastVrServerCheckSec = pollNowSec;
+            if (!IsVrServerProcessRunning())
+            {
+                Disconnect();
+                SteamVrQuitRequested?.Invoke();
+                return SteamVrFrameSnapshot.Disconnected("SteamVR 已关闭");
             }
         }
 
@@ -373,11 +400,28 @@ public sealed class OpenVrClient : ISteamVrClient
         _connected = true;
         _lastFrameIndex = 0;
         _lastFrameAdvanceSec = _clock.Elapsed.TotalSeconds;
+        _lastVrServerCheckSec = _lastFrameAdvanceSec;
         _lastNumLoading = 0;
         _smoothedFps = 0;
         status = "已连接 SteamVR";
         Connected?.Invoke();
         return true;
+    }
+
+    private static bool IsVrServerProcessRunning()
+    {
+        var procs = Process.GetProcessesByName("vrserver");
+        try
+        {
+            return procs.Length > 0;
+        }
+        finally
+        {
+            foreach (var p in procs)
+            {
+                p.Dispose();
+            }
+        }
     }
 
     private void Disconnect()
